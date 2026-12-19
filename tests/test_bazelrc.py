@@ -79,6 +79,11 @@ class BazelrcTests(unittest.TestCase):
             [("bazelisk", "--ignore_all_rc_files", "build", "--show_timestamps", "--copt=-Wextra", "//...")],
         )
 
+    def test_a_config_the_rc_file_names_for_a_command_is_written_out(self) -> None:
+        rc = "build --config=ci\nbuild:ci --copt=-Werror\n"
+        facts = _facts({".bazelrc": rc, **github_job("ubuntu-latest", "bazel build //...")})
+        self.assertEqual(_expanded(facts), [("bazel", "--ignore_all_rc_files", "build", "--copt=-Werror", "//...")])
+
     def test_what_the_options_set_is_the_commands_own(self) -> None:
         workflow = github_job("ubuntu-latest", "bazel test --config=gcc //...")
         with temp_project({**CXX, ".bazelrc": GOOGLETEST_RC, **workflow}) as root:
@@ -121,8 +126,10 @@ class BazelrcTests(unittest.TestCase):
                 )
                 # Also where a config the command names brings the flag.
                 brought = _facts(
-                    {".bazelrc": PLATFORM_RC + "build:ci --enable_platform_specific_config\n"}
-                    | github_job(runner, "bazel test --config=ci //...")
+                    {
+                        ".bazelrc": PLATFORM_RC + "build:ci --enable_platform_specific_config\n",
+                        **github_job(runner, "bazel test --config=ci //..."),
+                    }
                 )
                 self.assertEqual(
                     _expanded(brought),
