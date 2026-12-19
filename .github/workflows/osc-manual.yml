@@ -57,6 +57,7 @@ jobs:
         persist-credentials: false
         fetch-depth: 0
     - name: Provenance
+      if: github.event_name == 'pull_request'
       shell: bash
       run: |
         set -euo pipefail
