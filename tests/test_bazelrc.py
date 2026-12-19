@@ -36,6 +36,20 @@ build:windows --copt=/WX
 """
 
 
+# Each OS's own config, as `build:<os>` lines.
+PLATFORM_RC = """\
+build --copt=-Wextra
+build:linux --copt=-Wlinux
+build:macos --copt=-Wmacos
+build:windows --copt=/Wwindows
+"""
+PLATFORM_OPTIONS = {
+    "ubuntu-latest": "--copt=-Wlinux",
+    "macos-latest": "--copt=-Wmacos",
+    "windows-latest": "--copt=/Wwindows",
+}
+
+
 def _facts(files: dict[str, str]) -> Facts:
     with temp_project({**CXX, **files}) as root:
         return make_context(root).facts
@@ -95,6 +109,45 @@ class BazelrcTests(unittest.TestCase):
                 )
                 [expanded] = _expanded(facts)
                 self.assertNotIn("--copt=/WX", expanded)
+
+    def test_the_config_of_the_hosts_os_applies_where_the_command_enables_it(self) -> None:
+        flag = "--enable_platform_specific_config"
+        for runner, option in PLATFORM_OPTIONS.items():
+            with self.subTest(runner=runner):
+                on_command = _facts({".bazelrc": PLATFORM_RC, **github_job(runner, f"bazel test {flag} //...")})
+                self.assertEqual(
+                    _expanded(on_command),
+                    [("bazel", "--ignore_all_rc_files", "test", "--copt=-Wextra", option, flag, "//...")],
+                )
+                # Also where a config the command names brings the flag.
+                brought = _facts(
+                    {".bazelrc": PLATFORM_RC + "build:ci --enable_platform_specific_config\n"}
+                    | github_job(runner, "bazel test --config=ci //...")
+                )
+                self.assertEqual(
+                    _expanded(brought),
+                    [("bazel", "--ignore_all_rc_files", "test", "--copt=-Wextra", option, flag, "//...")],
+                )
+                # Unchanged without the flag.
+                plain = _facts({".bazelrc": PLATFORM_RC, **github_job(runner, "bazel test //...")})
+                self.assertEqual(
+                    _expanded(plain), [("bazel", "--ignore_all_rc_files", "test", "--copt=-Wextra", "//...")]
+                )
+
+    def test_the_command_line_decides_the_hosts_os_config_over_the_rc_file(self) -> None:
+        enabled = PLATFORM_RC + "build --enable_platform_specific_config\n"
+        for disabled in ("--noenable_platform_specific_config", "--enable_platform_specific_config=false"):
+            with self.subTest(disabled=disabled):
+                facts = _facts({".bazelrc": enabled, **github_job("windows-latest", f"bazel test {disabled} //...")})
+                self.assertEqual(
+                    _expanded(facts),
+                    [
+                        (
+                            *("bazel", "--ignore_all_rc_files", "test", "--copt=-Wextra"),
+                            *("--enable_platform_specific_config", disabled, "//..."),
+                        )
+                    ],
+                )
 
     def test_a_command_in_a_directory_of_the_workspace_reads_the_workspaces_rc_file(self) -> None:
         step = {"run": "bazel build //...", "working-directory": "pkg"}

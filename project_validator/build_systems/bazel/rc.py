@@ -148,7 +148,7 @@ def _written(start: list[str], rest: tuple[str, ...], sections: _Sections, origi
         words = (*start, *options, *brought, *given)
         return Invocation(argv=words, line=command_line(words), origin=origin)
 
-    if _platform_specific(options):
+    if _platform_specific([*options, *given]):
         return [
             Only(
                 invocation(_expanded([f"--config={config}"], commands, sections, frozenset())),
