@@ -3,8 +3,8 @@
 Bazel reads the workspace's `.bazelrc` and any `--bazelrc=` file. Lines give options per command (`build --copt=-Wall`)
 or per config (`build:linux --copt=-Werror`); a trailing `\\` continues a line. A command takes `common`/`always`
 options, then inherited commands' (`test` inherits `build`), then its own. `--config=name` inserts `:name` options in
-place, each config once. `--enable_platform_specific_config` adds the host OS's config, per OS. `import`/`try-import`
-of workspace files are followed; `startup` options are ignored.
+place, each config once. `--enable_platform_specific_config` inserts the host OS's config after it, per OS.
+`import`/`try-import` of workspace files are followed; `startup` options are ignored.
 
 A command is rewritten with these options inline plus `--ignore_all_rc_files`, so its options are read as its own.
 A command the rc files give nothing is left alone.
@@ -135,16 +135,17 @@ def _expanded(
     return found
 
 
-def _platform_specific(options: list[str]) -> bool:
-    """Whether `--enable_platform_specific_config` is left on (the last occurrence decides)."""
-    enabled = False
-    for word in options:
+def _platform_config_at(options: list[str]) -> int | None:
+    """Where bazel writes the host OS's config: after the flag that enables it; None when it is off (the last
+    occurrence decides)."""
+    found = None
+    for after, word in enumerate(options, 1):
         name, _, value = word.partition("=")
         if name == _PLATFORM_SPECIFIC:
-            enabled = value.lower() not in ("false", "0", "no")
+            found = None if value.lower() in ("false", "0", "no") else after
         elif name == _NO_PLATFORM_SPECIFIC:
-            enabled = False
-    return enabled
+            found = None
+    return found
 
 
 def _rc_files(command: Command, context: Context, startup: list[str]) -> tuple[_Sections, str] | None:
@@ -157,27 +158,29 @@ def _rc_files(command: Command, context: Context, startup: list[str]) -> tuple[_
 def _written(start: list[str], rest: tuple[str, ...], sections: _Sections, origin: Origin) -> list[Expansion] | None:
     """The command with its rc options written out, once or per platform; None when the rc files give it nothing."""
     commands = _commands(start[-1])
+    arguments = rest.index("--") if "--" in rest else len(rest)
+    given = list(rest[:arguments])
+    # The command line comes after the rc files: the last occurrence decides (#916).
     options = _expanded(
-        [option for name in commands for option in sections.get(name, [])], commands, sections, frozenset()
+        [*(option for name in commands for option in sections.get(name, [])), *given], commands, sections, frozenset()
     )
-    given = _expanded(list(rest), commands, sections, frozenset())
+    at = _platform_config_at(options)
 
-    def invocation(brought: list[str]) -> Invocation:
-        words = (*start, *options, *brought, *given)
+    def invocation(written: list[str]) -> Invocation:
+        words = (*start, *written, *rest[arguments:])
         return Invocation(argv=words, line=command_line(words), origin=origin)
 
-    # The command line comes after the rc files: the last occurrence decides (#916).
-    if _platform_specific([*options, *given]):
+    if at is not None:
         return [
             Only(
-                invocation(_expanded([f"--config={config}"], commands, sections, frozenset())),
+                invocation(
+                    [*options[:at], *_expanded([f"--config={config}"], commands, sections, frozenset()), *options[at:]]
+                ),
                 only("platforms", [platform]),
             )
             for platform, config in _PLATFORM_CONFIGS.items()
         ]
-    if not options and given == list(rest):
-        return None
-    return [invocation([])]
+    return None if options == given else [invocation(options)]
 
 
 def _bazelrc(command: Command, context: Context) -> list[Expansion] | None:

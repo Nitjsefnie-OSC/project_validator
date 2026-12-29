@@ -89,11 +89,11 @@ class BazelrcTests(unittest.TestCase):
                 self.assertEqual(_expanded(facts), [("bazel", "--ignore_all_rc_files", "build", *expected, "//...")])
 
     def test_the_config_of_the_hosts_os_applies_only_while_it_is_enabled(self) -> None:
-        for disabled in ("build --enable_platform_specific_config=false", "build --noenable_platform_specific_config"):
+        on = "--enable_platform_specific_config"
+        for disabled in (f"{on}=false", f"{on}=0", f"{on}=no", "--noenable_platform_specific_config"):
             with self.subTest(disabled=disabled):
-                facts = _facts(
-                    {".bazelrc": CATCH2_RC + disabled + "\n", **github_job("windows-latest", "bazel build //...")}
-                )
+                rc = f"{CATCH2_RC}build {disabled}\n"
+                facts = _facts({".bazelrc": rc, **github_job("windows-latest", "bazel build //...")})
                 [expanded] = _expanded(facts)
                 self.assertNotIn("--copt=/WX", expanded)
 
@@ -104,10 +104,46 @@ class BazelrcTests(unittest.TestCase):
             {".bazelrc": rc, **github_job("windows-latest", "bazel build --enable_platform_specific_config //...")}
         )
         [expanded] = _expanded(facts)
-        self.assertEqual(expanded[-3:], ("--copt=/WX", "--enable_platform_specific_config", "//..."))
+        self.assertEqual(expanded[-3:], ("--enable_platform_specific_config", "--copt=/WX", "//..."))
         off = "bazel build --noenable_platform_specific_config //..."
         [expanded] = _expanded(_facts({".bazelrc": CATCH2_RC, **github_job("windows-latest", off)}))
         self.assertNotIn("--copt=/WX", expanded)
+
+    def test_the_hosts_config_is_written_at_the_flag_that_enables_it(self) -> None:
+        """#927: an option after the flag wins over the config, one before it loses."""
+        on = "--enable_platform_specific_config"
+        linux = "build:linux -c opt\n"
+        for rc, command, expected in (
+            (f"build {on}\nbuild -c dbg\n", "build", (on, "-c", "opt", "-c", "dbg")),
+            (f"build -c dbg\nbuild {on}\n", "build", ("-c", "dbg", on, "-c", "opt")),
+            (f"build {on}\nbuild -c dbg\n", f"build {on}", (on, "-c", "dbg", on, "-c", "opt")),
+            ("build -c dbg\n", f"build {on} -c fastbuild", ("-c", "dbg", on, "-c", "opt", "-c", "fastbuild")),
+            (f"build:ci {on}\nbuild:ci -c dbg\n", "build --config=ci", (on, "-c", "opt", "-c", "dbg")),
+        ):
+            with self.subTest(rc=rc, command=command):
+                facts = _facts({".bazelrc": rc + linux, **github_job("ubuntu-latest", f"bazel {command} //...")})
+                self.assertEqual(_expanded(facts), [("bazel", "--ignore_all_rc_files", "build", *expected, "//...")])
+
+    def test_a_programs_arguments_are_no_options_of_bazel(self) -> None:
+        on, off = "--enable_platform_specific_config", "--noenable_platform_specific_config"
+        rest = "build --copt=-Wall\nbuild:windows --copt=/WX\nbuild:ci --copt=-Wextra\n"
+        for rc, options, argument in (
+            ("", (), on),
+            (f"build {on}\n", (on, "--copt=/WX"), off),
+            ("", (), "--config=ci"),
+        ):
+            with self.subTest(rc=rc, argument=argument):
+                job = github_job("windows-latest", f"bazel run //tool -- {argument} data")
+                facts = _facts({".bazelrc": rc + rest, **job})
+                self.assertEqual(
+                    _expanded(facts),
+                    [
+                        (
+                            *("bazel", "--ignore_all_rc_files", "run", *options, "--copt=-Wall"),
+                            *("//tool", "--", argument, "data"),
+                        )
+                    ],
+                )
 
     def test_a_command_in_a_directory_of_the_workspace_reads_the_workspaces_rc_file(self) -> None:
         step = {"run": "bazel build //...", "working-directory": "pkg"}
