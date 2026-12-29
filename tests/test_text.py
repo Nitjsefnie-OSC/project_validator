@@ -2,7 +2,15 @@ from __future__ import annotations
 
 import unittest
 
-from project_validator.text import JsonSyntaxError, check_json, matching_names, pattern
+from project_validator.text import JsonSyntaxError, braces, check_json, line_pattern, matching_names, pattern
+
+
+class BracesTests(unittest.TestCase):
+    def test_groups_expand_and_ranges_only_when_asked(self) -> None:
+        self.assertEqual(braces("{1-2,a}"), ["1-2", "a"])
+        self.assertEqual(braces("{1-2,a}", ranges=True), ["1", "2", "a"])
+        self.assertEqual(braces("{a,b}{1-2}", ranges=True), ["a1", "a2", "b1", "b2"])
+        self.assertEqual(braces("{x}"), ["{x}"])
 
 
 class MatchingNamesTests(unittest.TestCase):
@@ -28,3 +36,11 @@ class CheckJsonTests(unittest.TestCase):
                 check_json(text)
         check_json("[1 \t\r\n]")
         check_json("[1] \t\r\n")
+
+
+class LinePatternTests(unittest.TestCase):
+    def test_anchors_match_each_line(self) -> None:
+        """A settings line is found wherever it is in the file (#913)."""
+        found = line_pattern("sound", r"^sound\s*=\s*true$")
+        self.assertEqual(found.name, "sound")
+        self.assertIsNotNone(found.regex.search("name = x\nsound = true\nother = 1\n"))

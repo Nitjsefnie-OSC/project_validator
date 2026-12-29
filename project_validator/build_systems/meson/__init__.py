@@ -13,8 +13,9 @@ from pathlib import PurePosixPath
 
 from project_validator.build_systems.meson import syntax
 from project_validator.build_systems.meson.evaluation import BUILD_FILE, Evaluation, Found, Frame
-from project_validator.core import Context, Project
-from project_validator.facts import Command, Fact, Origin, Setting, Unknown, resolved
+from project_validator.build_systems.model import own_build_files
+from project_validator.core import Context
+from project_validator.facts import Command, Fact, Origin, PartlyRead, Setting, Unknown, resolved
 from project_validator.facts.arguments import positional, starts_with
 from project_validator.facts.build import (
     BuildSetting,
@@ -23,10 +24,10 @@ from project_validator.facts.build import (
     CompilerOption,
     disjuncts,
     implied_options,
+    platform_only,
 )
-from project_validator.facts.conditions import both
+from project_validator.facts.conditions import Condition, both
 from project_validator.facts.expansion import CommandExpander, Expansion, Script
-from project_validator.facts.roles import role
 from project_validator.facts.scopes import Links
 from project_validator.facts.settings import SettingsReader
 from project_validator.facts.shell import command_line
@@ -60,6 +61,8 @@ class Collector:
     targets: dict[str, list[tuple[tuple[str, ...], Origin, str]]] = field(default_factory=dict)
     # Build targets (with their facts) and declared dependencies, and who uses which, for each option's reach.
     compiled: dict[str, BuildTarget] = field(default_factory=dict)
+    # Each target's sources, with the condition each is added under.
+    added: dict[str, list[tuple[str, Condition]]] = field(default_factory=dict)
     links: Links = field(default_factory=Links)
 
     def options(self, frame: Frame, name: str, found: Found, target: str | None, *, linking: bool) -> None:
@@ -111,14 +114,24 @@ class Collector:
     def run_target(self, frame: Frame, name: str, command: tuple[str, ...]) -> None:
         self.targets.setdefault(name, []).append((command, frame.origin("run_target"), frame.directory))
 
-    def built(self, frame: Frame, name: str, sources: tuple[str, ...], uses: tuple[str, ...]) -> None:
+    def built(self, frame: Frame, name: str, sources: tuple[tuple[str, Condition], ...], uses: tuple[str, ...]) -> None:
         target = BuildTarget(
             origin=frame.origin("target"), build_system=BUILD_SYSTEM, name=name, directory=frame.directory
         )
         found = self.compiled.setdefault(name, target)
-        self.compiled[name] = replace(found, sources=tuple(dict.fromkeys((*found.sources, *sources))))
+        added = self.added.setdefault(name, [])
+        added += sources
+        paths = (path for path, _when in sources)
+        self.compiled[name] = replace(
+            found, sources=tuple(dict.fromkeys((*found.sources, *paths))), platform_sources=platform_only(added)
+        )
         for used in uses:
-            self.links.add(name, used, uses=True, passes=False)
+            self.links.add(
+                name,
+                used,
+                uses=True,
+                passes=False,  # pragma: no mutate (no target is another's library here: `link_with` is not read)
+            )
 
     def declared(self, _frame: Frame, name: str, uses: tuple[str, ...]) -> None:
         for used in uses:
@@ -161,18 +174,21 @@ def _evaluated(files: Mapping[str, str]) -> MesonProject:
         )
         for path, problem in evaluation.problems.items()
     )
+    notes = (
+        PartlyRead(origin=Origin(path=path), subject=f"the Meson file {path}", reason=note.reason)
+        for path, note in evaluation.notes.items()
+    )
     targets = {name: tuple(found) for name, found in collector.targets.items()}
-    return MesonProject(facts=tuple(dict.fromkeys((*collector.scoped(), *problems))), targets=targets)
-
-
-def _files(project: Project) -> dict[str, str]:
-    paths = (path for path in project.files() if role(path) != "vendored" and PurePosixPath(path).name in MESON_FILES)
-    return {path: project.read_text(path) for path in paths}
+    return MesonProject(facts=tuple(dict.fromkeys((*collector.scoped(), *problems, *notes))), targets=targets)
 
 
 def meson_project(context: Context) -> MesonProject:
     """The evaluation of the project's Meson files, made once."""
-    return context.shared(BUILD_SYSTEM, lambda: _evaluated(_files(context.project)))
+
+    def evaluated() -> MesonProject:
+        return _evaluated(own_build_files(context.project, MESON_FILES))
+
+    return context.shared(BUILD_SYSTEM, evaluated)  # pragma: no mutate (a cache key)
 
 
 def _read_meson(context: Context) -> Iterator[Fact]:

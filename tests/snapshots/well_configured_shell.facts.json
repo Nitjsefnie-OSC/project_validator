@@ -123,8 +123,8 @@
       "kind": "AuxiliaryCode",
       "named": [],
       "origin": ".",
-      "primary": [],
-      "stray": []
+      "own": [],
+      "primary": []
     },
     {
       "build_systems": [],
@@ -1112,24 +1112,9 @@
       "configurations": [],
       "default_compiler": false,
       "ecosystems": [
-        "JSON Schema"
-      ],
-      "heuristic": false,
-      "job": ".github/workflows/ci-lint.yml:ci-lint",
-      "kind": "Job",
-      "name": ".github/workflows/ci-lint.yml: ci-lint",
-      "origin": ".github/workflows/ci-lint.yml:3:3 (jobs.ci-lint)",
-      "os": "linux",
-      "services": [],
-      "toolchains": []
-    },
-    {
-      "compilers": [],
-      "configurations": [],
-      "default_compiler": false,
-      "ecosystems": [
         "Shell"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Job",
@@ -1151,6 +1136,7 @@
       "ecosystems": [
         "Shell"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Job",
@@ -1172,6 +1158,7 @@
       "ecosystems": [
         "Shell"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Job",
@@ -1193,6 +1180,7 @@
       "ecosystems": [
         "Shell"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:powershell[0]",
       "kind": "Job",
@@ -1209,25 +1197,12 @@
       "ecosystems": [
         "Shell"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:powershell[1]",
       "kind": "Job",
       "name": ".github/workflows/ci.yml: powershell (ubuntu-latest)",
       "origin": ".github/workflows/ci.yml:20:3 (jobs.powershell)",
-      "os": "linux",
-      "services": [],
-      "toolchains": []
-    },
-    {
-      "compilers": [],
-      "configurations": [],
-      "default_compiler": false,
-      "ecosystems": [],
-      "heuristic": false,
-      "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
-      "kind": "Job",
-      "name": ".github/workflows/copy-paste-detection.yml: copy-paste-detection",
-      "origin": ".github/workflows/copy-paste-detection.yml:2:3 (jobs.copy-paste-detection)",
       "os": "linux",
       "services": [],
       "toolchains": []
@@ -1259,6 +1234,7 @@
       "on": [],
       "only": null,
       "origin": ".github/dependabot.yml:3:5 (updates[0])",
+      "switched_off": "",
       "updater": "Dependabot"
     },
     {
@@ -1284,6 +1260,7 @@
       "reader": "license files"
     },
     {
+      "based_on": "",
       "declaration": false,
       "kind": "LicenseFile",
       "licenses": [
@@ -1525,7 +1502,8 @@
       "job": ".github/workflows/ci.yml:lint",
       "kind": "ToolRun",
       "languages": [
-        "Shell"
+        "Shell",
+        "Zsh"
       ],
       "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.lint.steps[3].run)",
@@ -1836,16 +1814,6 @@
           "compilers": [],
           "configurations": [],
           "ecosystems": [
-            "JSON Schema"
-          ],
-          "name": ".github/workflows/ci-lint.yml: ci-lint",
-          "os": "linux",
-          "toolchains": []
-        },
-        {
-          "compilers": [],
-          "configurations": [],
-          "ecosystems": [
             "Shell"
           ],
           "name": ".github/workflows/ci.yml: test (ubuntu-latest)",
@@ -1895,14 +1863,6 @@
             "Shell"
           ],
           "name": ".github/workflows/ci.yml: powershell (ubuntu-latest)",
-          "os": "linux",
-          "toolchains": []
-        },
-        {
-          "compilers": [],
-          "configurations": [],
-          "ecosystems": [],
-          "name": ".github/workflows/copy-paste-detection.yml: copy-paste-detection",
           "os": "linux",
           "toolchains": []
         }

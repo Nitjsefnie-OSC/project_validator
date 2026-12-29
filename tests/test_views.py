@@ -12,7 +12,7 @@ import json
 import re
 import tempfile
 import unittest
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, ClassVar
@@ -29,9 +29,9 @@ from project_validator.runner import Report
 from project_validator.score import Score, score
 from project_validator.views import common, html, text, tui
 from project_validator.views import console as console_view
-from project_validator.views.common import LanguageView, language_views
+from project_validator.views.common import NOTES_TITLE, LanguageResult, LanguageView, UnitView, language_views
 from project_validator.views.progress import ProgressView
-from tests.support import FIXTURES, json_output, make_context, requires_rich, temp_project
+from tests.support import FIXTURES, checks_named, json_output, make_context, requires_rich, temp_project
 from tests.test_cli import run_cli
 from tests.test_navigation import GIT
 from tests.test_score import FAIL, PASS, each_kind_of_step, place, project_wide, scored
@@ -112,6 +112,52 @@ def _analysis(files: dict[str, str] | None = None, *, fixture: str | None = None
         return analyse(make_context(root), discover().checks)
 
 
+def _at(ecosystem: str, unit: str, *auxiliary: str) -> Placed:
+    """A failing place, of auxiliary code when `auxiliary` names it."""
+    return Placed(ecosystem=ecosystem, unit=unit, result=Result.failed("x"), auxiliary=auxiliary)
+
+
+def _matrix(analysis: Analysis, *places: Placed) -> str:
+    """The HTML matrix of one check, lint, at `places`."""
+    lint = Report(
+        check=dataclasses.replace(TESTS_RUN, name="lint"),
+        result=Result(status=Status.FAIL, message="x", places=places),
+    )
+    document = html.render(dataclasses.replace(analysis, reports=(lint,), score=None))
+    return document.split('id="matrix"', 1)[1].split("</section>", 1)[0]
+
+
+def _heads(matrix: str) -> list[str]:
+    """The matrix's column headings."""
+    return re.findall(r'<th scope="col" class="col"><span>([^<]*)</span>', matrix)
+
+
+# The places of a check with tools in one place and auxiliary code in another (#934).
+PLACES_LINT = (
+    '<div class="places"><div class="table-wrap"><table><caption class="sr-only">lint, by place</caption>'
+    '<thead><tr><th scope="col">Where</th><th scope="col">Status</th><th scope="col">Result</th><th scope'
+    '="col">Tools</th></tr></thead><tbody><tr id="check-lint--cpp--root"><td>C++</td><td><span class="pil'
+    'l s-FAIL">✘ FAIL</span></td><td>a &amp; b</td><td><span class="tools"><span class="tool">clang-tidy<'
+    '/span><span class="tool">cppcheck</span></span></td></tr><tr id="check-lint--cpp--root--auxiliary"><'
+    'td>C++ (auxiliary: scripts)</td><td><span class="pill s-PASS">✔ PASS</span></td><td>fine</td><td><sp'
+    'an class="muted">-</span></td></tr></tbody></table></div>'
+)
+MATRIX = (
+    '<section class="wrap" id="matrix"><h2>Matrix</h2><div class="card table-wrap matrix-wrap" tabin'
+    'dex="0"><table class="matrix"><caption class="sr-only">Each check\'s result in each language and'
+    ' unit</caption><thead><tr><th scope="col">Check</th><th scope="col" class="col"><span>C++</span'
+    '></th><th scope="col" class="col"><span>C++ (auxiliary)</span></th></tr></thead><tbody><tr><th '
+    'scope="row" class="row"><a href="#check-lint">lint</a></th><td class="cell s-FAIL"><a href="#ch'
+    'eck-lint--cpp--root" title="lint, C++: FAIL: a &amp; b" aria-label="lint, C++: FAIL: a &amp; b"'
+    '>✘</a></td><td class="cell s-PASS"><a href="#check-lint--cpp--root--auxiliary" title="lint, C++'
+    ' (auxiliary: scripts): PASS: fine" aria-label="lint, C++ (auxiliary: scripts): PASS: fine">✔</a'
+    '></td></tr><tr><th scope="row" class="row"><a href="#check-tidy">tidy</a></th><td class="cell s'
+    '-FAIL"><a href="#check-tidy--cpp--root" title="tidy, C++: FAIL: a &amp; b" aria-label="tidy, C+'
+    '+: FAIL: a &amp; b">✘</a></td><td class="none"><span aria-hidden="true">·</span><span class="sr'
+    '-only">not judged</span></td></tr></tbody></table></div></section>'
+)
+
+
 class _Tags(HTMLParser):
     """The tags of an HTML document, and the external resources it loads."""
 
@@ -145,6 +191,18 @@ class _Tags(HTMLParser):
 
 
 class CommonTests(unittest.TestCase):
+    def test_a_unit_is_named_as_the_views_show_it(self) -> None:
+        """`the root`, `tools`, `tests (tests only)`; "" for the whole project (#914)."""
+        for unit, auxiliary, said in (
+            ("", (), ""),
+            (".", (), "the root"),
+            ("tools", (), "tools"),
+            ("tests", ("only in tests code",), "tests (tests only)"),
+        ):
+            with self.subTest(unit=unit, auxiliary=auxiliary):
+                placed = Placed(ecosystem="Python", unit=unit, result=Result.passed("ok"), auxiliary=auxiliary)
+                self.assertEqual(common.unit_name(placed), said)
+
     def test_the_score_is_broken_down_by_language_and_by_unit_when_there_are_several(self) -> None:
         units = _units_score(lib=Status.PASS, app=Status.FAIL)
         rounded = {
@@ -219,8 +277,38 @@ class CommonTests(unittest.TestCase):
     def test_code_named_auxiliary_is_judged_so(self) -> None:
         from project_validator.analysis import RoleSummary
 
-        found = RoleSummary(role="test", directories=("tests",), files=1, languages=("C++",), auxiliary=True)
-        self.assertEqual(common.role_judgement(found), "judged as auxiliary code (--auxiliary)")
+        found = RoleSummary(
+            role="tooling",
+            directories=("tools",),
+            files=1,
+            languages=("C++",),
+            auxiliary=True,
+            named="--auxiliary names it",
+        )
+        self.assertEqual(common.role_judgement(found), "judged as auxiliary code (--auxiliary names it)")
+        tests = RoleSummary(
+            role="test",
+            directories=("tests",),
+            files=1,
+            languages=("C++",),
+            auxiliary=True,
+            named="tests are, automatically",
+        )
+        self.assertEqual(common.role_judgement(tests), "judged as auxiliary code (tests are, automatically)")
+
+    def test_code_named_in_part_is_judged_the_product_but_for_those_parts(self) -> None:
+        from project_validator.analysis import RoleSummary
+
+        several = RoleSummary(
+            role="example",
+            directories=("a", "b", "c"),
+            files=3,
+            languages=("C++",),
+            named="--auxiliary names it",
+            part=("a", "b"),
+            unnamed=("c",),
+        )
+        self.assertTrue(common.role_judgement(several).startswith('judged as the product but for "a", "b" ('))
 
 
 class SummaryTests(unittest.TestCase):
@@ -232,7 +320,7 @@ class SummaryTests(unittest.TestCase):
     def test_the_checks_are_counted_by_outcome(self) -> None:
         found = self._summary(Result.passed(""), Result.skipped(""), Result.failed(""), Result.passed(""))
         self.assertEqual(found, "4 checks: 2 passed, 1 failed, 1 skipped")
-        self.assertEqual(self._summary(Result.warned("")), "1 check: 1 warned")
+        self.assertEqual(self._summary(Result.warned("", cause="core-only")), "1 check: 1 warned")
 
     def test_no_checks_is_said(self) -> None:
         self.assertEqual(self._summary(), "no checks were run")
@@ -318,13 +406,92 @@ class UnitViewTests(unittest.TestCase):
             self.assertIn(f"  tests-run  {tui.status_markup(Status.PASS)} C++", tui.unit_page(judged, "."))
 
 
+class TerminalPageTextTests(unittest.TestCase):
+    """The terminal pages word for word, from fixed views: the header, the grid and what needs work."""
+
+    FAILED = LanguageResult(check="tests-run", status=Status.FAIL, message="no tests", place="Python", unit="the root")
+    WHOLE = LanguageResult(check="coverage", status=Status.WARN, message="lines only", place="Python", unit="")
+    ALL = LanguageResult(check="licensing", status=Status.FAIL, message="no licence", place="", unit="tools")
+
+    def test_a_language_page(self) -> None:
+        from project_validator.project_map import Place
+
+        view = LanguageView(
+            language="Python",
+            files="2 files (50%)",
+            places=(Place(directory="scripts", role="tooling", files=1),),
+            results=(self.FAILED, self.WHOLE),
+        )
+        with mock.patch.object(tui, "language_views", return_value=[view]):
+            page = tui.language_page(_analysis(), "Python")
+        self.assertEqual(
+            page.split("\n"),
+            [
+                "[bold]Python[/] [bold red]✘[/]  [dim]2 files (50%)[/]",
+                "",
+                "  scripts/ [dim](1, tooling)[/]",
+                "",
+                "[bold]Each check, by unit[/] [dim](the language's verdict is the worst unit's)[/]",
+                "             [bold]the root[/]  [bold]whole project[/]",
+                "  coverage             [bold yellow]▲[/]            ",
+                "  tests-run  [bold red]✘[/]                      ",
+                "",
+                "[bold]What needs work[/]",
+                "[bold red]✘[/] tests-run [cyan]the root[/]: no tests",
+                "[bold yellow]▲[/] coverage [cyan]the whole project[/]: lines only",
+            ],
+        )
+
+    def test_a_unit_page(self) -> None:
+        view = UnitView(unit="tools", role="tooling", systems="CMake", results=(self.FAILED, self.ALL))
+        with mock.patch.object(tui, "unit_views", return_value=[view]):
+            page = tui.unit_page(_analysis(), "tools")
+        self.assertEqual(
+            page.split("\n"),
+            [
+                "[bold]tools/[/] [bold red]✘[/]  [dim]tooling, built with CMake[/]",
+                "",
+                "[bold]Each check, by language[/] [dim](the unit's verdict is the worst language's)[/]",
+                "             [bold]Python[/]  [bold]all[/]",
+                "  licensing          [bold red]✘[/]  ",
+                "  tests-run  [bold red]✘[/]          ",
+                "",
+                "[bold]What needs work[/]",
+                "[bold red]✘[/] licensing [cyan]all languages[/]: no licence",
+                "[bold red]✘[/] tests-run [cyan]Python[/]: no tests",
+            ],
+        )
+
+    def test_pages_nothing_judges(self) -> None:
+        """No verdict mark, and no grid; the whole project is built with nothing."""
+        lonely = LanguageView(language="Typst", files="1 file (10%)", places=(), results=())
+        with mock.patch.object(tui, "language_views", return_value=[lonely]):
+            page = tui.language_page(_analysis(), "Typst")
+        self.assertEqual(page, "[bold]Typst[/]   [dim]1 file (10%)[/]\n\n\n[dim]no check judges it[/]")
+        units = [
+            UnitView(unit="tools", role="tooling", systems="CMake", results=()),
+            UnitView(unit="", role="", systems="", results=()),
+        ]
+        with mock.patch.object(tui, "unit_views", return_value=units):
+            pages = [tui.unit_page(_analysis(), unit) for unit in ("tools", "")]
+        self.assertEqual(
+            pages,
+            [
+                "[bold]tools/[/]   [dim]tooling, built with CMake[/]\n\n[dim]no check judges it[/]",
+                "[bold]the whole project[/] \n\n[dim]no check judges it[/]",
+            ],
+        )
+
+
 class TextTests(unittest.TestCase):
     def test_the_report_says_what_was_detected_before_the_results(self) -> None:
         report = text.render(_analysis())
         detected, _, results = report.partition("\n\n")
         self.assertIn("  C++: build file CMakeLists.txt", detected)
         self.assertIn("  Unit the root (product): built with CMake;", detected)
-        self.assertIn("Code of tests: tests/ (1 file, C++): judged as the product; --auxiliary test", detected)
+        self.assertIn(
+            "Code of tests: tests/ (1 file, C++): judged as auxiliary code (tests are, automatically)", detected
+        )
         self.assertIn("Code of vendored code: third_party/ (1 file, C): other projects' code: never judged", detected)
         self.assertIn("  CI: none found", detected)
         self.assertRegex(detected, r"(?m)^  Read: [\d,]+ facts$")
@@ -381,7 +548,7 @@ class TextTests(unittest.TestCase):
 
         report = Report(
             check=Check(name="c", description="", run=lambda _: Result.passed("")),
-            result=Result.warned("m", "same", "same", "other"),
+            result=Result.warned("m", "same", "same", "other", cause="core-only"),
         )
         self.assertEqual(text.report_lines([report]), ["[WARN] c: m", "    same", "    other"])
 
@@ -464,9 +631,10 @@ DETECTED_PAGE = """\
   the product: src/, web/ (2 files, C++, JavaScript)
     [dim]judged as the product[/]
   tests: tests/ (1 file, C++)
-    [dim]judged as the product; --auxiliary test would judge it as auxiliary[/]
+    [dim]judged as auxiliary code (tests are, automatically)[/]
   tooling: scripts/ (1 file, Python)
-    [dim]judged as the product; --auxiliary tooling would judge it as auxiliary[/]
+    [dim]judged as the product; naming "scripts" under \\[auxiliary] in .project_validator.toml would judge it as \
+auxiliary[/]
   vendored code: third_party/ (1 file, C)
     [dim]other projects' code: never judged[/]
 
@@ -519,7 +687,7 @@ STEPS_TABLE = (
     '<th scope="col">Points</th><th scope="col">Gate</th><th scope="col">Where</th><th scope="col">Now</th>'
     '<th scope="col">What was found</th></tr></thead><tbody>'
     '<tr id="step-unread-b888867e44b2"><td><strong class="plus">+33.3</strong></td><td>not read</td><td>ci.yml:7</td>'
-    '<td><span class="pill s-ERROR">! ERROR</span></td><td>the action o/a@v1: its action.yml is not read<br>'
+    '<td><span class="pill s-UNKNOWN">? UNKNOWN</span></td><td>the action o/a@v1: its action.yml is not read<br>'
     '<span class="muted">pass --fetch to read it</span></td></tr>'
     '<tr id="step-coverage--cpp--lib"><td><strong class="plus">+33.3</strong></td>'
     '<td><a href="#check-coverage--cpp--lib"><code>coverage</code></a></td><td>C++ in lib</td>'
@@ -561,7 +729,8 @@ class ConsoleTests(unittest.TestCase):
         with mock.patch.dict("os.environ", {"TERM": "xterm", "NO_COLOR": ""}):
             console_view.render(analysis, stream, verbose=verbose, width=width)
         output = stream.getvalue()
-        return output[output.index("\n\x1b[1mNext steps") :]
+        notes = output.find(f"\n\x1b[1m{NOTES_TITLE}")
+        return output[output.index("\n\x1b[1mNext steps") : notes if notes >= 0 else None]
 
     def test_each_next_step_says_its_points_gate_where_and_what_to_do(self) -> None:
         lines = tuple(line.rstrip() for line in self._steps(each_kind_of_step()).split("\n"))
@@ -629,8 +798,10 @@ class ConsoleTests(unittest.TestCase):
         return [line.rstrip() for line in stream.getvalue().split("\n")]
 
     def _section(self, lines: list[str], title: str) -> list[str]:
-        """The lines from the rule titled `title` to the report's end."""
-        return lines[next(index for index, line in enumerate(lines) if line.startswith(f"\x1b[1m{title}\x1b[0m")) :]
+        """The lines from the rule titled `title` to the report's end, or to its notes, which end it (#686)."""
+        start = next(index for index, line in enumerate(lines) if line.startswith(f"\x1b[1m{title}\x1b[0m"))
+        notes = [index for index, line in enumerate(lines) if line.startswith(f"\x1b[1m{NOTES_TITLE}\x1b[0m")]
+        return lines[start : notes[0] if notes and notes[0] > start else None]
 
     def test_what_was_detected_is_shown_in_tables(self) -> None:
         detected = self._section(self._lines(_detected_analysis(), width=100), "What was detected")
@@ -651,27 +822,22 @@ class ConsoleTests(unittest.TestCase):
         )
         return dataclasses.replace(self.bare, reports=reports, score=None)
 
-    def test_the_skipped_checks_are_counted_unless_verbose(self) -> None:
-        for checks, said in (
-            (("fuzz-testing",), "1 check does not apply here: fuzz-testing"),
-            (("fuzz-testing", "type-checking"), "2 checks do not apply here: fuzz-testing, type-checking"),
-        ):
-            with self.subTest(said=said):
-                counted = [f"\x1b[2m{said} (--verbose says why)\x1b[0m", "", ""]
-                self.assertEqual(self._lines(self._skipping(*checks))[-4:], ["", *counted])
-
-    def test_verbose_says_why_each_skipped_check_does_not_apply(self) -> None:
-        lines = self._lines(self._skipping("fuzz-testing", "type-checking"), verbose=True)
-        self.assertEqual(
-            self._section(lines, "Not applicable"),
-            [
-                _rule("Not applicable", 80, "90"),
-                "\x1b[2m  - SKIP fuzz-testing: no fuzz-testing\x1b[0m",
-                "\x1b[2m  - SKIP type-checking: no type-checking\x1b[0m",
-                "",
-                "",
-            ],
-        )
+    def test_the_report_ends_with_the_notes_why_each_skipped_check_does_not_apply(self) -> None:
+        """Every note, verbose or not (#686)."""
+        for verbose in (False, True):
+            with self.subTest(verbose=verbose):
+                lines = self._lines(self._skipping("fuzz-testing", "type-checking"), verbose=verbose)
+                notes = self._section(lines, NOTES_TITLE)
+                self.assertEqual(
+                    [lines[lines.index(notes[0]) - 1], *notes[:3]],
+                    [
+                        "",
+                        _rule(NOTES_TITLE, 80, "90"),
+                        "  \x1b[1mfuzz-testing: \x1b[0m\x1b[2mno fuzz-testing\x1b[0m",
+                        "  \x1b[1mtype-checking: \x1b[0m\x1b[2mno type-checking\x1b[0m",
+                    ],
+                )
+                self.assertEqual(notes[-2:], ["", ""])
         self.assertEqual([line for line in self._lines(self.bare, verbose=True) if "Not applicable" in line], [])
 
     def _score(self, found: Score, *, colour: bool = True) -> list[str]:
@@ -870,7 +1036,84 @@ class HtmlTests(unittest.TestCase):
 
     def test_the_score_and_the_roles_are_explained(self) -> None:
         self.assertIn("100% means every quality gate", self.document)
-        self.assertIn("--auxiliary test would judge it as auxiliary", self.document)
+        self.assertIn("under [auxiliary] in .project_validator.toml would judge it as auxiliary", self.document)
+        self.assertIn("examples included", self.document)
+
+    def test_a_unit_s_auxiliary_code_has_its_own_ids_and_matrix_column(self) -> None:
+        """#934: Kotlin named auxiliary beside Java, both JVM in the root: two places, each with its id and cell."""
+        files = {"build.gradle": "plugins { id 'java' }\n", "src/main/java/A.java": "class A {}\n", "tools/B.kt": ""}
+        with temp_project(files) as root:
+            analysis = analyse(make_context(root, auxiliary=("kotlin",)), checks_named("static-analysis"))
+        document = html.render(analysis)
+        ids = re.findall(r' id="([^"]+)"', document)
+        self.assertEqual(sorted({found for found in ids if ids.count(found) > 1}), [])
+        self.assertIn("check-static-analysis--jvm--root--auxiliary", ids)
+        self.assertIn("check-static-analysis--jvm--root", ids)
+        matrix = document.split('id="matrix"', 1)[1].split("</section>", 1)[0]
+        self.assertEqual(matrix.count('<td class="cell'), 2)
+        self.assertIn("<span>JVM (auxiliary)</span>", matrix)
+
+    def test_the_matrix_heads_and_links_each_ecosystem_unit_and_auxiliary_code(self) -> None:
+        """#934: a unit's auxiliary code beside its product code is a column of its own."""
+        places = (_at("Python", "."), _at("C++", ".", "scripts"), _at("C++", "."))
+        found = _matrix(self.analysis, *places, _at("Python", "tests", "tests"), _at("Python", ""))
+        self.assertIn('<thead><tr><th scope="col">Check</th><th scope="col" class="col">', found)
+        self.assertIn('C++</span></th><th scope="col" class="col"><span>C++ (auxiliary)', found)
+        self.assertEqual(_heads(found), ["C++", "C++ (auxiliary)", "Python", "Python", "Python · tests"])
+        where = ("cpp--root", "cpp--root--auxiliary", "python--root", "python", "python--tests--auxiliary")
+        self.assertEqual(re.findall(r'<a href="#check-lint--([^"]+)"', found), list(where))
+        # A unit is named only beside another.
+        self.assertEqual(_heads(_matrix(self.analysis, _at("C++", "lib"))), ["C++"])
+        self.assertEqual(_heads(_matrix(self.analysis, _at("C++", "."), _at("C++", "lib"))), ["C++", "C++ · lib"])
+
+    def test_each_check_lists_its_places_with_their_status_result_and_tools(self) -> None:
+        tools = Placed(ecosystem="C++", unit=".", result=Result.failed("a & b"), tools=("clang-tidy", "cppcheck"))
+        aux = Placed(ecosystem="C++", unit=".", result=Result.passed("fine"), auxiliary=("scripts",))
+        lint = Report(
+            check=dataclasses.replace(TESTS_RUN, name="lint"),
+            result=Result(status=Status.FAIL, message="x", places=(tools, aux)),
+        )
+        tidy = Report(
+            check=dataclasses.replace(TESTS_RUN, name="tidy"),
+            result=Result(status=Status.FAIL, message="x", places=(tools,)),
+        )
+        licence = Report(check=dataclasses.replace(TESTS_RUN, name="license"), result=Result.passed("MIT"))
+        document = html.render(dataclasses.replace(self.analysis, reports=(lint, tidy, licence), score=None))
+        self.assertIn(PLACES_LINT, document)
+        self.assertIn(
+            '<caption class="sr-only">license, by place</caption><thead><tr><th scope="col">Where</th><th sc'
+            'ope="col">Status</th><th scope="col">Result</th><th scope="col">Tools</th></tr></thead><tbody><'
+            'tr id="check-license--project"><td>the whole project</td><td><span class="pill s-PASS">✔ PASS</'
+            'span></td><td>MIT</td><td><span class="muted">-</span></td></tr></tbody></table></div>',
+            document,
+        )
+        start = document.index('<section class="wrap" id="matrix">')
+        self.assertEqual(document[start : document.index("</section>", start) + len("</section>")], MATRIX)
+        # With no place to show, there is no matrix.
+        alone = html.render(dataclasses.replace(self.analysis, reports=(licence,), score=None))
+        facts = alone.index('<section class="wrap" id="facts"')
+        self.assertTrue(alone[:facts].endswith("</div></details></div></section>"), alone[facts - 40 : facts])
+
+    def test_slots_of_older_nights_name_auxiliary_places_by_their_tier(self) -> None:
+        older = {"check": "lint", "ecosystem": "C++", "unit": "."}
+        self.assertEqual(html.slot_place(older), "check-lint--cpp--root")
+        self.assertEqual(html.slot_place({**older, "tier": "auxiliary"}), "check-lint--cpp--root--auxiliary")
+        self.assertEqual(html.slot_place({**older, "place": "check-x"}), "check-x")
+        steps = [
+            {**older, "points": 1, "status": "FAIL"},
+            {**older, "points": 1, "status": "FAIL", "tier": "auxiliary"},
+        ]
+        table = html.steps_table(steps, gate=lambda _step: "lint")
+        self.assertEqual(
+            re.findall(r' id="(step-[^"]+)"', table), ["step-lint--cpp--root", "step-lint--cpp--root--auxiliary"]
+        )
+
+    def test_a_next_step_of_auxiliary_code_links_its_place(self) -> None:
+        analysis = dataclasses.replace(TESTS_RUN, name="static-analysis")
+        aux = Result(status=Status.FAIL, message="", places=(place(FAIL, auxiliary=("tests",)),))
+        document = self._top_steps(score([Report(check=analysis, result=aux)]))
+        link = '<a href="#check-static-analysis--cpp--root--auxiliary"><code>static-analysis</code></a>'
+        self.assertIn(link, document)
 
     def test_several_units_are_scored_each(self) -> None:
         document = html.render(_units_analysis())
@@ -879,7 +1122,7 @@ class HtmlTests(unittest.TestCase):
         self.assertNotIn("by unit", self.document)
 
     def test_each_language_links_to_its_page(self) -> None:
-        url = "https://cpp-best-practices.github.io/project_validator/docs/ecosystems/cpp.html"
+        url = "https://found-empty.github.io/emptyproof/docs/ecosystems/cpp.html"
         self.assertIn(f'<a href="{url}"><strong>C++</strong></a>', self.document)
 
     def test_a_checkout_links_its_files_and_commit(self) -> None:
@@ -1040,6 +1283,14 @@ class TuiPageTests(unittest.TestCase):
         self.assertRegex(overview, r"lib +.* 100%")
         self.assertNotIn("By unit", tui.overview(_analysis()))
 
+    def test_the_notes_have_a_page(self) -> None:
+        """#686: the TUI lists the notes the other views end with."""
+        analysis = _analysis()
+        self.assertTrue(analysis.notes)
+        page = tui.notes_page(analysis)
+        self.assertIn(NOTES_TITLE, page)
+        self.assertIn(tui.markup(analysis.notes[0].describe()), page)
+
     def test_the_facts_are_listed_by_kind_and_searched(self) -> None:
         analysis = _analysis()
         self.assertIn("SourceFile", tui.facts_page(analysis, "SourceFile"))
@@ -1076,6 +1327,7 @@ class TuiPageTests(unittest.TestCase):
         analysis = _analysis()
         score = analysis.score
         self.assertIsNotNone(score)
+        # Asserted not None above.
         done = dataclasses.replace(analysis, score=dataclasses.replace(score, next_steps=()))  # type: ignore[type-var]
         self.assertEqual(tui.next_steps(done), "Every quality gate that applies is in place.")
 
@@ -1103,7 +1355,7 @@ async def _analysed_tui() -> AsyncIterator[tuple[Any, Any]]:
         async with app.run_test() as pilot:
             for _ in range(100):
                 await pilot.pause(0.05)
-                if app.analysis is not None:  # type: ignore[attr-defined]
+                if app.analysis is not None:  # type: ignore[attr-defined]  # the app under test is the validator's
                     break
             yield app, pilot
 
@@ -1120,30 +1372,74 @@ async def _drive_tui() -> list[str]:
         seen.append(str(app.query_one("#pane").render()))
         analysis = app.analysis
         report = next(report for report in analysis.reports if report.check.name == "static-analysis")
+        notes = next(node for node in app.query_one("#nav").root.children if node.data == ("notes", None))
+        seen.append(str(notes.label))
         pages = (("facts", "SourceFile"), ("next", None), ("report", report), ("language", "Python"), ("unit", "."))
-        for page, value in pages:
+        for page, value in (*pages, notes.data):
             app._page(page, value)
             seen.append(str(app.query_one("#pane").render()))
         await pilot.press("q")
         return seen
 
 
-async def _loading_log() -> list[str]:
-    """Run the TUI on an analysis that reports stages starting and done (of one fact and of more), then checks starting
-    and done (the only one of a run, and the first and the last of 40): the loading log's lines after its first."""
-    events = (
-        Progress(kind="stage", name="one", done=False),
-        Progress(kind="stage", name="one", done=True, seconds=0.25, found=1),
-        Progress(kind="stage", name="the CI jobs", done=True, seconds=0.25, found=1500),
-        Progress(kind="check", name="only", done=True, index=1, total=1),
-        Progress(kind="check", name="first", done=True, index=1, total=40),
-        Progress(kind="check", name="last", done=False, index=40, total=40),
-        Progress(kind="check", name="last", done=True, index=40, total=40),
-    )
+async def _searched_tui() -> tuple[list[object], str, str]:
+    """On MIXED: whether the search shows (and its placeholder) before /, after it and after escape; then, with `main`
+    searched, a facts page opened from the tree and the page / shows from the overview."""
+    async with _analysed_tui() as (app, pilot):
+        search: Any = app.query_one("#search")
+        tree: Any = app.query_one("#nav")
+        nodes = {node.data: node for node in _nodes(tree.root)}
+
+        async def select(data: tuple[str, object]) -> str:
+            tree.select_node(nodes[data])
+            await pilot.pause(0.1)
+            return str(app.query_one("#pane").render())
+
+        states: list[object] = [search.display, search.placeholder]
+        await select(("facts", "SourceFile"))
+        await pilot.press("slash")
+        states.append(search.display)
+        await pilot.press(*"main", "escape")
+        await pilot.pause(0.1)
+        states.append(search.display)
+        opened = await select(("facts", "SourceFile"))
+        await select(("overview", None))
+        await pilot.press("slash")
+        await pilot.pause(0.1)
+        searched = str(app.query_one("#pane").render())
+        await pilot.press("q")
+    return states, opened, searched
+
+
+def _nodes(node: Any) -> Iterator[Any]:
+    yield node
+    for child in node.children:
+        yield from _nodes(child)
+
+
+# Stages starting and done (of one fact and of more), then checks starting and done (the only one of a run, and the
+# first and the last of 40).
+_LOADING_EVENTS = (
+    Progress(kind="stage", name="one", done=False),
+    Progress(kind="stage", name="one", done=True, seconds=0.25, found=1),
+    Progress(kind="stage", name="the CI jobs", done=True, seconds=0.25, found=1500),
+    Progress(kind="check", name="only", done=True, index=1, total=1),
+    Progress(kind="check", name="first", done=True, index=1, total=40),
+    Progress(kind="check", name="last", done=False, index=40, total=40),
+    Progress(kind="check", name="last", done=True, index=40, total=40),
+)
+
+
+async def _loading_log() -> tuple[list[str], list[bool], bool, str]:
+    """Run the TUI on an analysis that reports `_LOADING_EVENTS`: the loading log's lines, whether the main view showed
+    while it loaded, whether the log wraps, and the project's root."""
     found = _analysis(MIXED)
 
+    shown: list[bool] = []
+
     def reported(*_: object, progress: Any) -> Analysis:
-        for event in events:
+        shown.append(app.query_one("#main").display)
+        for event in _LOADING_EVENTS:
             progress(event)
         return found
 
@@ -1152,11 +1448,13 @@ async def _loading_log() -> list[str]:
         async with app.run_test() as pilot:
             for _ in range(100):
                 await pilot.pause(0.05)
-                if app.analysis is not None:  # type: ignore[attr-defined]
+                if app.analysis is not None:  # type: ignore[attr-defined]  # the app under test is the validator's
                     break
-            logged = [line.text.rstrip() for line in app.query_one("#loading").lines]  # type: ignore[attr-defined]
+            # #loading is the log widget.
+            log: Any = app.query_one("#loading")
+            logged = [line.text.rstrip() for line in log.lines]
             await pilot.press("q")
-    return logged[1:]
+    return logged, shown, log.wrap, str(root)
 
 
 async def _help_screen() -> tuple[str, str, str]:
@@ -1264,9 +1562,12 @@ class TuiAppTests(unittest.TestCase):
         for found in ("up", "down", "enter"):
             self.assertIn(tui.KEY_NAMES[found], text)
 
-    def test_the_loading_log_counts_the_facts_and_the_checks(self) -> None:
+    def test_the_loading_log_names_the_project_then_counts_the_facts_and_the_checks(self) -> None:
+        logged, shown, wraps, root = asyncio.run(_loading_log())
+        # Long lines wrap, and the main view shows only once the analysis is read.
+        self.assertEqual((logged[0], shown, wraps), (f"Reading {root}", [False], True))
         self.assertEqual(
-            asyncio.run(_loading_log()),
+            logged[1:],
             [
                 "✔ one 1 fact, 0.25 s",
                 "✔ Working out what each CI job builds, and on what 1,500 facts, 0.25 s",
@@ -1275,8 +1576,14 @@ class TuiAppTests(unittest.TestCase):
             ],
         )
 
+    def test_slash_shows_the_search_over_the_facts_of_the_kind_last_opened_and_escape_hides_it(self) -> None:
+        states, opened, searched = asyncio.run(_searched_tui())
+        self.assertEqual(states, [False, "Search the facts…", True, False])
+        for page in (opened, searched):
+            self.assertRegex(page, r"^SourceFile: \d+ of \d+ matching main\n")
+
     def test_it_reads_the_project_then_browses_it(self) -> None:
-        title, facts, detected, kind, steps, report, language, unit = asyncio.run(_drive_tui())
+        title, facts, detected, notes, kind, steps, report, language, unit, noted = asyncio.run(_drive_tui())
         self.assertRegex(title, r"\d+% · \d+ of \d+ gates in place")
         self.assertIn("release", facts)
         self.assertIn("Languages and formats", detected)
@@ -1285,6 +1592,8 @@ class TuiAppTests(unittest.TestCase):
         self.assertIn("Static analysers find", report)
         self.assertIn("scripts/", language)
         self.assertIn("Each check, by language", unit)
+        self.assertRegex(notes, rf"^{NOTES_TITLE} \d+$")
+        self.assertIn(NOTES_TITLE, noted)
 
     def test_its_exit_code_is_the_app_s_or_0(self) -> None:
         app = mock.Mock()
@@ -1314,7 +1623,7 @@ class CliTests(unittest.TestCase):
     @requires_rich
     def test_verbose_shows_every_detail_in_the_console(self) -> None:
         _, output, _ = run_cli("--color", "always", "--verbose", str(FIXTURES / "well_configured_cpp"))
-        self.assertIn("Not applicable", output)
+        self.assertIn(NOTES_TITLE, output)
 
     @requires_rich
     def test_progress_is_shown_on_a_terminal_s_stderr_only(self) -> None:
@@ -1449,3 +1758,134 @@ class CodeMarkTests(unittest.TestCase):
 
     def test_the_tui_drops_the_marks(self) -> None:
         self.assertIn("add a step uses: ./", tui.report_page(self.REPORT))
+
+
+async def _shown(files: dict[str, str]) -> Any:
+    """The app after it shows a project of `files`: its tree, title, panes and the analysis shown."""
+    from textual.widgets import Static, Tree
+
+    from project_validator.views.tui_app import Validator
+
+    with temp_project(files) as root:
+        app = Validator(make_context(root), discover().checks)
+        async with app.run_test() as pilot:
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            tree = app.query_one("#nav", Tree)
+            nodes = [(str(node.label), node.data, node.is_expanded) for node in (tree.root, *tree.root.children)]
+            leaves = {
+                str(branch.label): [(str(leaf.label), leaf.data) for leaf in branch.children]
+                for branch in tree.root.children
+                if branch.data and branch.data[0] in ("detected", "facts") and branch.children
+            }
+            shown = (app.query_one("#loading").display, app.query_one("#main").display, tree.has_focus)
+            pane = str(app.query_one("#pane", Static).render())
+            return app.analysis, app.sub_title, nodes, leaves, shown, pane
+
+
+def _mixed_tree(name: str, notes: int, facts: int) -> list[tuple[str, tuple[str, None], bool]]:
+    """MIXED's tree: the project, then each page, Results open."""
+    return [
+        (name, ("overview", None), True),
+        ("Overview", ("overview", None), False),
+        ("What was detected", ("detected", None), False),
+        ("Results", ("overview", None), True),
+        ("By language", ("detected", None), False),
+        ("By unit 1", ("detected", None), False),
+        ("Where points are lost", ("lost", None), False),
+        ("Next steps", ("next", None), False),
+        (f"{NOTES_TITLE} {notes}", ("notes", None), False),
+        (f"Facts {facts:,}", ("facts", None), False),
+    ]
+
+
+@requires_textual
+class TuiShownTests(unittest.TestCase):
+    def test_the_tree_lists_each_page_and_the_title_the_score(self) -> None:
+        silent = LanguageView(language="Typst", files="1 file (10%)", places=(), results=())
+        found = language_views
+        with (
+            mock.patch("project_validator.views.tui_app.language_views", lambda analysis: [*found(analysis), silent]),
+            mock.patch("project_validator.views.tui_app.fact_kinds", return_value=[("SourceFile", 12345)]),
+        ):
+            analysis, title, nodes, leaves, shown, pane = asyncio.run(_shown(MIXED))
+        self.assertIsNotNone(analysis)
+        name = analysis.display_name if analysis else ""
+        self.assertEqual(title, analysis.score.summary() if analysis and analysis.score else None)
+        self.assertEqual(shown, (False, True, True))
+        self.assertTrue(pane.startswith(f"{name}  "), pane)
+        facts = len(analysis.facts.all) if analysis else 0
+        notes = len(analysis.notes) if analysis else 0
+        self.assertGreater(notes, 0)
+        self.assertEqual(nodes, _mixed_tree(name, notes, facts))
+        self.assertEqual(
+            leaves,
+            {
+                "By language": [
+                    ("✘ C++ 2 files (50%)", ("language", "C++")),
+                    ("✘ CMake 1 file (25%)", ("language", "CMake")),
+                    ("✘ Python 1 file (25%)", ("language", "Python")),
+                    ("Typst 1 file (10%)", ("language", "Typst")),
+                ],
+                "By unit 1": [("✘ the root", ("unit", "."))],
+                f"Facts {facts:,}": [("SourceFile 12,345", ("facts", "SourceFile"))],
+            },
+        )
+
+    def test_without_a_score_the_title_is_the_project_and_unjudged_units_are_unmarked(self) -> None:
+        from project_validator.views import tui_app
+
+        def unscored(*args: Any, **kwargs: Any) -> Any:
+            return dataclasses.replace(analyse(*args, **kwargs), score=None)
+
+        def unjudged(analysis: Any) -> list[Any]:
+            return [dataclasses.replace(view, results=()) for view in common.unit_views(analysis)]
+
+        with mock.patch.object(tui_app, "analyse", unscored), mock.patch.object(tui_app, "unit_views", unjudged):
+            analysis, title, _, leaves, _, _ = asyncio.run(_shown(MIXED))
+        self.assertEqual(title, analysis.display_name if analysis else None)
+        self.assertEqual(leaves["By unit 1"], [("the root", ("unit", "."))])
+
+
+async def _paged(files: dict[str, str]) -> list[str]:
+    """The pane as the user opens "Where points are lost", searches, opens a kind of fact, then clears the search."""
+    from textual.widgets import Input
+
+    from project_validator.views.tui_app import NavTree, Pane, Validator
+
+    with temp_project(files) as root:
+        app = Validator(make_context(root), discover().checks)
+        async with app.run_test() as pilot:
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            tree, pane, search, shown = app.query_one(NavTree), app.query_one(Pane), app.query_one(Input), []
+            nodes = [node for branch in tree.root.children for node in (branch, *branch.children)]
+            tree.select_node(next(node for node in nodes if node.data == ("lost", None)))
+            await pilot.pause()
+            shown.append(str(pane.render()))
+            search.value = "src"
+            tree.select_node(next(node for node in nodes if node.data == ("facts", "SourceFile")))
+            await pilot.pause()
+            shown.append(str(pane.render()))
+            search.value = ""
+            await pilot.pause()
+            shown.append(str(pane.render()))
+            return shown
+
+
+@requires_textual
+class TuiNavigationTests(unittest.TestCase):
+    def test_each_page_is_the_one_selected_and_a_kind_of_fact_stays_while_searching(self) -> None:
+        from project_validator.views import tui_app
+
+        def facts(analysis: Any, kind: str | None, search: str = "") -> str:
+            return f"facts of {kind} matching {search!r}"
+
+        with (
+            mock.patch.object(tui_app, "facts_page", facts),
+            mock.patch.object(tui_app, "losses_page", lambda analysis: "points lost"),
+        ):
+            shown = asyncio.run(_paged(MIXED))
+        self.assertEqual(
+            shown, ["points lost", "facts of SourceFile matching 'src'", "facts of SourceFile matching ''"]
+        )

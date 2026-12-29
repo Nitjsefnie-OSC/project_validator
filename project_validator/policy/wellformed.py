@@ -5,10 +5,11 @@ Malformed test data and files too large to read are reported, not judged.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
 
-from project_validator.core import Detail, Result, reworded
+from project_validator import policy_tables
+from project_validator.core import Detail, Histogram, Result, itemized, reworded
 from project_validator.policy import files, unknown
 from project_validator.questions.wellformed import WellformedAnswer
 
@@ -73,7 +74,9 @@ def _broken(answer: WellformedAnswer, noted: tuple[str, ...]) -> Result:
         if answer.checked_by
         else ()
     )
-    return Result.failed(f"{_files(count, answer.language)} {verb} not parse", *answer.problems, *gate, *noted, fix)
+    failed = Result.failed(f"{_files(count, answer.language)} {verb} not parse", *answer.problems, *gate, *noted, fix)
+    # Each file its own item: those that parse fill, those that don't are absent (#933, #939).
+    return replace(failed, lines=_by_file(answer, broken))
 
 
 def _nothing_parsed(answer: WellformedAnswer, noted: tuple[str, ...]) -> Result:
@@ -86,10 +89,10 @@ def _nothing_parsed(answer: WellformedAnswer, noted: tuple[str, ...]) -> Result:
 
 
 def _unchecked(answer: WellformedAnswer, unchecked: list[str], readers: list[str], noted: tuple[str, ...]) -> Result:
-    """The failure for parsed files nothing in CI checks, keeping the checked share."""
-    count = len(answer.parsed)
-    # Rule 12: parsing here is a snapshot; nothing stops the next commit from breaking a file. A file nothing in CI
-    # checks fails, as code no run reaches does; the slot keeps the checked share (ground-truth rule, 2026-12-08).
+    """The failure for parsed files nothing in CI checks, keeping the checked files' lines."""
+    # A parse here is a snapshot, not a gate (docs/rules.md section 1): nothing stops the next commit from breaking a
+    # file. A file nothing in CI checks fails, as code no run reaches does; the checked files keep their lines
+    # (ground-truth rule, 2026-12-08).
     them = _them(len(unchecked))
     hint = f"check {them} in CI: {_HINTS[answer.language]}"
     more = len(answer.read_by)
@@ -102,20 +105,20 @@ def _unchecked(answer: WellformedAnswer, unchecked: list[str], readers: list[str
         *noted,
         hint,
     )
-    return replace(found, floor=(count - len(unchecked)) / count)
+    return replace(found, lines=_by_file(answer, unchecked))
+
+
+def _by_file(answer: WellformedAnswer, absent: Iterable[str]) -> Histogram:
+    """The parsed files and those `absent`, each its own item (#939): the parsed ones not absent fill."""
+    missing = set(absent)
+    return itemized(("absent",) if path in missing else () for path in dict.fromkeys((*answer.parsed, *missing)))
 
 
 _LISTED = 5
 
 
-# What checks each format's files in CI; a format not here has no checker asked.
-_HINTS = {
-    "JSON": "the check-json pre-commit hook, check-jsonschema or prettier --check",
-    "YAML": "the check-yaml pre-commit hook, yamllint or check-jsonschema",
-    "TOML": "the check-toml pre-commit hook or taplo check",
-    "XML": "the check-xml pre-commit hook or xmllint --noout",
-    "Dockerfile": "hadolint, docker build --check, or build the image",
-}
+# What checks each format's files in CI (`policy/wellformed.toml`); a format not here has no checker asked.
+_HINTS = policy_tables.load("wellformed")["hints"]
 
 
 __all__ = ["judge_wellformed"]

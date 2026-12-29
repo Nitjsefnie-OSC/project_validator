@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import posixpath
 import re
 from collections.abc import Callable, Iterator, Mapping
+from dataclasses import replace
 
 from project_validator.build_systems.model import standalone_package
 from project_validator.core import Context, Detail
@@ -22,6 +24,7 @@ from project_validator.facts.limits import Rule, limiter, unlimited
 from project_validator.facts.mutation import incremental_when, mutated, mutation_tool
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.practices import (
+    Place,
     Practice,
     PracticeName,
     Requirement,
@@ -29,6 +32,7 @@ from project_validator.facts.practices import (
     always,
     required,
     requirement_reader,
+    without_program,
 )
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, json_settings, toml_settings, yaml_settings
@@ -45,6 +49,7 @@ from project_validator.facts.tools import (
     all_of,
     defined_by,
     either,
+    owner,
     starts,
     unless_off,
     when,
@@ -262,14 +267,50 @@ GO_SANITIZERS = (
     pattern("go test -asan", r"\b(?:(?:rich)?go\s+test|gotestsum)\b[^\n]*\s-asan\b"),
     pattern("go test -msan", r"\b(?:(?:rich)?go\s+test|gotestsum)\b[^\n]*\s-msan\b"),
 )
+# A cgo import: `import "C"`, alone or in an import block.
+_CGO_IMPORT = re.compile(r'^\s*(?:import\s+)?"C"\s*(?://[^\n]*)?$', re.MULTILINE)
+
+
+def _read_cgo(context: Context) -> Iterator[Fact]:
+    """The Go files that import "C": cgo code, whose C the race detector does not check."""
+    project = context.project
+    for path in project.files():
+        if path.endswith(".go") and _CGO_IMPORT.search(project.read_text(path)):
+            yield Setting(origin=Origin(path=path), tool="cgo", key="import C", value=True)
+
+
+CGO = SettingsReader(name="cgo", files=("go.mod",), read_project=_read_cgo)
+
+
+def cgo(facts: Facts, at: Place | None) -> bool:
+    """Whether the unit (any, when `at` is None) has cgo code."""
+    units = facts.once(_cgo_units)
+    return bool(units) if at is None else at[1] in units
+
+
+def _cgo_units(facts: Facts) -> frozenset[str]:
+    """The units whose own Go code has cgo: not vendored, example or test data code."""
+    from project_validator.facts.structure import SourceFile, Unit  # structure imports the ecosystems
+
+    units = tuple(unit.directory for unit in facts.of(Unit))
+    product = {source.origin.path for source in facts.where(SourceFile, role="product")}
+    paths = (setting.origin.path for setting in facts.where(Setting, tool="cgo") if setting.origin.path in product)
+    return frozenset(owner(posixpath.dirname(path), units) for path in paths)
+
+
+def _nowhere(_facts: Facts, _at: Place | None) -> bool:
+    return False
+
+
+# docs/rules.md section 2: any one is the core; the rest is -race, plus -asan where there is cgo code.
+_RACE, _ASAN, _MSAN = (required(found, in_files=False, reached_by=_GO_TEST_TOOLS) for found in GO_SANITIZERS)
 SANITIZERS = Practice(
     name=PracticeName.SANITIZERS,
     languages=GO_LANGUAGE,
-    requirements=always(*(required(found, in_files=False, reached_by=_GO_TEST_TOOLS) for found in GO_SANITIZERS)),
-    any_one=True,
+    requirements=always(_RACE, replace(_ASAN, asked=cgo), replace(_MSAN, asked=_nowhere)),
     words=Wording(
         kind="sanitizers",
-        hint="run go test -race (the race detector) in CI",
+        hint="run go test -race (the race detector) in CI, and go test -asan where there is cgo code",
         passed="sanitizers run in CI: {found}",
         failed="no sanitizer runs in CI; run go test -race",
         question="whether the race detector runs in CI",
@@ -386,12 +427,6 @@ def _read_programs(context: Context) -> Iterator[Fact]:
 GO_PROGRAMS = SettingsReader(name="Go programs", files=("go.mod",), read_project=_read_programs)
 
 
-def _no_program(facts: Facts) -> str | None:
-    if facts.where(Setting, tool="Go programs"):
-        return None
-    return "no Go program (package main) is built; a library has no binary"
-
-
 _PIE = required(PIE)
 GO_BUILD_SETTINGS = requirement_reader("Go build settings", BUILD_SETTINGS_FILES, (_PIE,))
 # Go is memory safe; hardening adds a position-independent executable for ASLR, default on Windows and macOS only.
@@ -400,7 +435,7 @@ HARDENING = Practice(
     languages=GO_LANGUAGE,
     requirements=always(_PIE),
     reads=(GO_BUILD_SETTINGS.name,),
-    skipped=_no_program,
+    skipped=without_program("Go programs", "no Go program (package main) is built"),
     words=Wording(
         kind="hardening options",
         hint="build them with -buildmode=pie (GOFLAGS=-buildmode=pie, or buildmode: pie in .goreleaser.yaml); "

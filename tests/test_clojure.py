@@ -17,7 +17,7 @@ from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems import is_build_tree
-from project_validator.ecosystems.clojure import CLOJURE_ECOSYSTEM, cli_aliases
+from project_validator.ecosystems.clojure import CLOJURE_ECOSYSTEM, TARGET_DIRECTORY, cli_aliases
 from tests.support import (
     GITHUB_WORKFLOW,
     ci,
@@ -84,6 +84,11 @@ class RecognitionTests(unittest.TestCase):
                 self.assertTrue(is_build_tree(Path(root, name)), name)
             self.assertFalse(is_build_tree(Path(root, "src", "target")))
 
+    def test_a_build_directory_s_committed_files_count_at_the_root_only(self) -> None:
+        """`src/target/` holds sources; only the root's `target/` is a build's (#913)."""
+        self.assertEqual(TARGET_DIRECTORY.artifacts, ("/target/",))
+        self.assertEqual(TARGET_DIRECTORY.hint, "consider ignoring target/")
+
     def test_the_aliases_a_cli_command_runs(self) -> None:
         self.assertEqual(cli_aliases(command("clojure -M:test:dev -m kaocha.runner").argv), frozenset({"test", "dev"}))
         self.assertEqual(cli_aliases(command("clj -X:build test").argv), frozenset({"build"}))
@@ -128,6 +133,7 @@ class ClojureTests(unittest.TestCase):
         ungated = Result.failed(
             "statement coverage is reported with cloverage, but no threshold fails CI when it falls",
             "fail CI when statement coverage falls below a threshold (a Codecov status target)",
+            cause="report-only",
         )
         for line in (
             "lein cloverage --codecov",
@@ -170,7 +176,7 @@ class ClojureTests(unittest.TestCase):
                 "missing Clojure lints: *warn-on-reflection*",
                 "found clj-kondo",
                 "enable *warn-on-reflection*",
-                held="rest",
+                cause="core-only",
             ),
         )
         # Installing clj-kondo is not running it.
@@ -179,7 +185,8 @@ class ClojureTests(unittest.TestCase):
             '"uses": "DeLaGuardo/setup-clojure@13.7"',
             '"uses": "DeLaGuardo/setup-clojure@13.7", "with": {"clj-kondo": "latest"}',
         )
-        self.assertEqual(self._run(compiler_warnings, {**REFLECTION, **installing}).status, Status.WARN)
+        # Without clj-kondo, the core (#868).
+        self.assertEqual(self._run(compiler_warnings, {**REFLECTION, **installing}).status, Status.FAIL)
 
     def test_clj_kondo_fails_on_warnings_unless_told_otherwise(self) -> None:
         passed = Result.passed("warnings are treated as errors with clj-kondo failing on warnings")

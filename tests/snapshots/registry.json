@@ -92,11 +92,11 @@
     },
     "link-check": {
       "aliases": [],
-      "description": "CI checks each documentation site's links in each unit and fails on a broken one (lychee, sphinx-build -b linkcheck, markdown-link-check, mdbook-linkcheck, linkinator, muffet, htmltest, HTMLProofer); a scheduled run counts. Warns otherwise"
+      "description": "CI checks each documentation site's links in each unit and fails on a broken one (lychee, sphinx-build -b linkcheck, markdown-link-check, mdbook-linkcheck, linkinator, muffet, htmltest, HTMLProofer); a scheduled run counts. Fails otherwise"
     },
     "migration-safety": {
       "aliases": [],
-      "description": "CI checks each language's database migrations in each unit for changes that are unsafe to apply to a live database (squawk, atlas migrate lint, liquibase checks run). Warns otherwise; a project without migrations is not judged"
+      "description": "CI checks each language's database migrations in each unit for changes that are unsafe to apply to a live database (squawk, atlas migrate lint, liquibase checks run). Fails otherwise; a project without migrations is not judged"
     },
     "mutation-testing": {
       "aliases": [],
@@ -149,10 +149,6 @@
     "static-analysis": {
       "aliases": [],
       "description": "Static analyzers are configured and run (e.g. clang-tidy and cppcheck, ruff check, clippy)"
-    },
-    "status-badges": {
-      "aliases": [],
-      "description": "The README shows CI status and code quality badges"
     },
     "tests-run": {
       "aliases": [
@@ -702,6 +698,21 @@
     },
     {
       "can": {
+        "format": {
+          "check": "dotnet build with <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>"
+        }
+      },
+      "languages": [
+        "C#"
+      ],
+      "name": "EnforceCodeStyleInBuild",
+      "reads": [
+        "MSBuild"
+      ],
+      "required": []
+    },
+    {
+      "can": {
         "analysis": {
           "checks": "Error Prone (a compiler plugin, run by every build)"
         }
@@ -1145,7 +1156,9 @@
       "can": {
         "coverage": {
           "branch": "jacoco:report or jacocoTestReport",
-          "line": "jacoco:report or jacocoTestReport"
+          "branch gated": "jacoco:check or jacocoTestCoverageVerification with a BRANCH limit",
+          "line": "jacoco:report or jacocoTestReport",
+          "line gated": "jacoco:check or jacocoTestCoverageVerification with a limit"
         }
       },
       "languages": [
@@ -1303,7 +1316,9 @@
       "can": {
         "coverage": {
           "branch": "koverXmlReport",
-          "line": "koverXmlReport"
+          "branch gated": "koverVerify with a BRANCH bound",
+          "line": "koverXmlReport",
+          "line gated": "koverVerify with a bound"
         }
       },
       "languages": [
@@ -1992,7 +2007,9 @@
       "can": {
         "coverage": {
           "branch": "SimpleCov enable_coverage :branch",
-          "line": "SimpleCov"
+          "branch gated": "SimpleCov minimum_coverage branch: 80, with enable_coverage :branch",
+          "line": "SimpleCov",
+          "line gated": "SimpleCov minimum_coverage 90"
         }
       },
       "languages": [
@@ -2390,6 +2407,20 @@
         "Objective-C++"
       ],
       "name": "a test script",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "test": {
+          "runs": ""
+        }
+      },
+      "languages": [
+        "JavaScript",
+        "TypeScript"
+      ],
+      "name": "a type test runner",
       "reads": [],
       "required": []
     },
@@ -3030,7 +3061,8 @@
       "can": {
         "coverage": {
           "branch": "cargo tarpaulin --branch",
-          "line": "cargo tarpaulin"
+          "line": "cargo tarpaulin",
+          "line gated": "cargo tarpaulin --fail-under"
         }
       },
       "languages": [
@@ -3456,7 +3488,9 @@
       "can": {
         "coverage": {
           "branch": "dotnet test --collect \"XPlat Code Coverage\"",
-          "line": "dotnet test --collect \"XPlat Code Coverage\""
+          "branch gated": "coverlet.msbuild's Threshold with ThresholdType branch (the default types include it)",
+          "line": "dotnet test --collect \"XPlat Code Coverage\"",
+          "line gated": "coverlet.msbuild's Threshold (/p:Threshold=80), or coverlet --threshold"
         }
       },
       "languages": [
@@ -3499,7 +3533,7 @@
     {
       "can": {
         "analysis": {
-          "checks": "cppcheck (CMAKE_CXX_CPPCHECK)"
+          "checks": "cppcheck --error-exitcode=1 (CMAKE_CXX_CPPCHECK)"
         }
       },
       "languages": [
@@ -3569,6 +3603,19 @@
         "Dart"
       ],
       "name": "custom_lint",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "analysis": {
+          "checks": "cython-lint ."
+        }
+      },
+      "languages": [
+        "Cython"
+      ],
+      "name": "cython-lint",
       "reads": [],
       "required": []
     },
@@ -4244,8 +4291,7 @@
     {
       "can": {
         "format": {
-          "apply": "fprettify --recursive .",
-          "check": "fprettify --diff --recursive ."
+          "apply": "fprettify --recursive ., with the job failing on git diff --exit-code"
         }
       },
       "languages": [
@@ -5738,6 +5784,20 @@
     },
     {
       "can": {
+        "format": {
+          "apply": "meson format -i -r",
+          "check": "meson format -q -r"
+        }
+      },
+      "languages": [
+        "Meson"
+      ],
+      "name": "meson format",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "test": {
           "runs": "meson test"
         }
@@ -5885,6 +5945,23 @@
         "mdBook"
       ],
       "name": "muffet",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "analysis": {
+          "checks": "muon analyze -Werror"
+        },
+        "format": {
+          "apply": "muon fmt -i meson.build",
+          "check": "muon fmt -q meson.build"
+        }
+      },
+      "languages": [
+        "Meson"
+      ],
+      "name": "muon",
       "reads": [],
       "required": []
     },
@@ -6182,6 +6259,20 @@
         "Haskell"
       ],
       "name": "ormolu",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "audit": {
+          "runs": "osv-scanner"
+        }
+      },
+      "languages": [
+        "C",
+        "C++"
+      ],
+      "name": "osv-scanner",
       "reads": [],
       "required": []
     },
@@ -7120,14 +7211,18 @@
       "can": {
         "coverage": {
           "branch": "sbt coverage test coverageReport (or mill __.scoverage.xmlReport)",
-          "statement": "sbt coverage test coverageReport (or mill __.scoverage.xmlReport)"
+          "branch gated": "coverageMinimumBranchTotal with coverageFailOnMinimum := true",
+          "statement": "sbt coverage test coverageReport (or mill __.scoverage.xmlReport)",
+          "statement gated": "coverageMinimumStmtTotal with coverageFailOnMinimum := true"
         }
       },
       "languages": [
         "Scala"
       ],
       "name": "scoverage",
-      "reads": [],
+      "reads": [
+        "scoverage"
+      ],
       "required": []
     },
     {
@@ -7415,7 +7510,8 @@
         }
       },
       "languages": [
-        "Shell"
+        "Shell",
+        "Zsh"
       ],
       "name": "shfmt",
       "reads": [],
@@ -7746,6 +7842,19 @@
     },
     {
       "can": {
+        "test": {
+          "runs": ""
+        }
+      },
+      "languages": [
+        "Python"
+      ],
+      "name": "stubtest",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "format": {
           "apply": "styler::style_pkg(), with the job failing on git diff --exit-code"
         }
@@ -8019,6 +8128,20 @@
       },
       "languages": [
         "Terraform"
+      ],
+      "name": "trivy",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "audit": {
+          "runs": "trivy fs"
+        }
+      },
+      "languages": [
+        "C",
+        "C++"
       ],
       "name": "trivy",
       "reads": [],
@@ -8591,7 +8714,7 @@
         }
       },
       "languages": [
-        "Shell"
+        "Zsh"
       ],
       "name": "zunit",
       "reads": [],

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import unittest
 from collections.abc import Mapping
@@ -11,12 +12,12 @@ from project_validator.checks.coverage import coverage
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.core import Check, Result, Status
-from project_validator.facts import Facts, Unknown
+from project_validator.facts import Command, Facts, Unknown
 from project_validator.facts.analysis import ANALYSIS, CHECKS
 from project_validator.facts.repository import RepositoryFiles
-from project_validator.facts.tools import InertRun, ToolRun, known_tools, tool_runs
+from project_validator.facts.tools import InertRun, ToolRun, build_trees, known_tools, tool_runs
 from project_validator.questions.tooling import ToolAnswer, aspect_answers
-from tests.support import GITHUB_WORKFLOW, make_context, said, temp_project
+from tests.support import GITHUB_WORKFLOW, command, make_context, product_result, said, temp_project
 
 PYTHON = {"pyproject.toml": "[project]\nname = 'app'\n", "src/app.py": "x = 1\n"}
 
@@ -70,7 +71,7 @@ class BesideARealRunTests(unittest.TestCase):
 
     def _details(self, check: Check, on: object, *runs: str) -> tuple[str, ...]:
         with temp_project({**PYTHON, **self.TESTS, **_workflow(*runs, on=on)}) as root:
-            return check.run(make_context(root)).details
+            return product_result(check.run(make_context(root))).details
 
     def _inert(self, tool: str) -> str:
         return f"{tool} runs in CI but checks nothing (it only prints its version)"
@@ -97,7 +98,7 @@ class BesideARealRunTests(unittest.TestCase):
         self.assertEqual(([ran.name for ran in answer.runs], answer.inert), (["ruff check"], ()))
 
     def test_a_run_in_the_auxiliary_code_asked_about_counts_for_it(self) -> None:
-        files = {**PYTHON, "examples/demo.sh": "#!/bin/sh\necho hi\n"}
+        files = {**PYTHON, "src/app.py": "x = 1\n" * 6, "examples/demo.sh": "#!/bin/sh\necho hi\n"}
         runs = ("shellcheck --version", "cd examples && shellcheck demo.sh || true")
         answer = self._answer("Shell", files, *runs, auxiliary=("example",))
         self.assertEqual(
@@ -212,12 +213,68 @@ class PathsThatHoldNothingTests(unittest.TestCase):
             facts = make_context(root).facts
         return tuple(run.tool for run in facts.of(ToolRun)), tuple((run.tool, run.reason) for run in facts.of(InertRun))
 
+    def test_a_repository_path_after_an_unlisted_program_s_option_leaves_its_reach_unknown(self) -> None:
+        """#757: pylint's valued options are not listed, so `--verbose docs` may give `docs` to `--verbose` (all the
+        code) or name it (none of it). Spelled `--opt=value`, or `.` either way, or after a listed program's flag, it
+        is known."""
+        files = {**PYTHON, "docs/b.md": "# b\n", **_workflow("pylint --verbose docs")}
+        with temp_project(files) as root:
+            [run] = make_context(root).facts.of(ToolRun)
+        self.assertEqual(
+            (run.tool, run.unread, run.paths), ("pylint", "`docs` or all its code: `--verbose` may take it", ())
+        )
+        # `src` or all the code: at least `src`, so code outside it is unknown, not missed.
+        with temp_project({**files, "lib/b.py": "y = 1\n", **_workflow("pylint --verbose src")}) as root:
+            [unbounded] = make_context(root).facts.of(ToolRun)
+        self.assertEqual((unbounded.unread, unbounded.paths), ("`src` or all its code: `--verbose` may take it", ()))
+        known_lines = (
+            "pylint src",
+            "pylint --rcfile=x.toml src",
+            "pylint --verbose .",
+            "ruff check --fix src",
+            # Either way all the code: `src` holds it all.
+            "pylint --verbose src",
+        )
+        for line in known_lines:
+            with self.subTest(line=line), temp_project({**files, **_workflow(line)}) as root:
+                [known] = make_context(root).facts.of(ToolRun)
+                self.assertEqual(known.unread, "", line)
+        # `.` is never an option's value, beside a path holding only part of the code too.
+        with temp_project({**files, "lib/b.py": "y = 1\n", **_workflow("pylint --verbose . lib")}) as root:
+            [whole] = make_context(root).facts.of(ToolRun)
+        self.assertEqual(whole.unread, "")
+
+    def test_a_doubted_word_beside_named_paths_adds_at_most_itself(self) -> None:
+        """#757: beside paths named for sure, a doubted word is the option's value or one path more, never all the
+        code: holding none of it, it changes nothing; holding some, that part is unknown."""
+        files = {**PYTHON, "lib/b.py": "y = 1\n", "tools/c.py": "z = 1\n", ".pylintrc": "[MAIN]\n"}
+        with temp_project({**files, **_workflow("pylint --rcfile .pylintrc src lib tools")}) as root:
+            [sure] = make_context(root).facts.of(ToolRun)
+        self.assertEqual((sure.unread, sure.paths), ("", ("src", "lib", "tools")))
+        with temp_project({**files, **_workflow("pylint --verbose lib src")}) as root:
+            [bounded] = make_context(root).facts.of(ToolRun)
+        self.assertEqual(
+            (bounded.unread, bounded.paths), ("`lib` or all its code: `--verbose` may take it", ("src", "lib"))
+        )
+
+    def test_a_bare_word_naming_nothing_is_no_path_of_a_tool_given_only_paths(self) -> None:
+        """#757 (from #761): ruff, black and flake8 exit non-zero on a path that is not there; the repository shows
+        it is not. A bare word that is there is a path like any other."""
+        for line, tool in (("ruff check missing", "ruff check"), ("shellcheck missing", "shellcheck")):
+            with self.subTest(line=line):
+                runs, inert = self._runs(line)
+                self.assertNotIn(tool, runs)
+                self.assertIn((tool, "no file of the project's code is among the paths it names: missing"), inert)
+        self.assertEqual(self._runs("ruff check src")[0], ("ruff check",))
+
     def test_paths_that_are_not_there_or_hold_no_file_of_its_languages_are_no_run(self) -> None:
         for line, tool, named in (
             ("ruff check nothing/", "ruff check", "nothing/"),
             ("shellcheck /dev/null", "shellcheck", "/dev/null"),
             ("ruff format --check missing.py", "ruff format", "missing.py"),
             ("ruff check LICENSE.md", "ruff check", "LICENSE.md"),
+            # An option's value is judged when it has a suffix of the run's languages.
+            ("mypy --config-file gone.py", "mypy", "gone.py"),
         ):
             with self.subTest(line=line):
                 runs, inert = self._runs(line)
@@ -226,8 +283,37 @@ class PathsThatHoldNothingTests(unittest.TestCase):
                     inert, ((tool, f"no file of the project's code is among the paths it names: {named}"),)
                 )
 
+    def test_a_path_in_an_absolute_folder_is_outside_the_project_and_unjudged(self) -> None:
+        """`cd /tmp/work` leaves the checkout: `tests/test_app.py` there is no project path (#858)."""
+        self.assertEqual(self._runs("cd /tmp/work && pytest tests/test_app.py")[0], ("pytest",))
+
+    def test_a_missing_path_in_a_folder_of_the_project_is_judged(self) -> None:
+        """`src/gone` names a path in `src/`, which is there: no file of its (#858). For ruff, whose words are all
+        paths, so does a bare `gone` (#757); for another tool it may be a task."""
+        why = "no file of the project's code is among the paths it names: {}"
+        for named in ("src/gone", "scripts/gone", "gone"):
+            with self.subTest(named=named):
+                self.assertEqual(self._runs(f"ruff check {named}"), ((), (("ruff check", why.format(named)),)))
+        self.assertEqual(self._runs("mypy gone")[0], ("mypy",))
+        self.assertEqual(self._runs("ruff check src/deep/gone")[0], ("ruff check",))
+
+    def test_meson_s_source_folder_is_no_folder_the_job_writes(self) -> None:
+        """After `meson setup build gen`, `gen/` is the source the build reads: a linter naming it checks nothing."""
+        why = "no file of the project's code is among the paths it names: gen/"
+        self.assertEqual(self._runs("meson setup build gen", "ruff check gen/")[1], (("ruff check", why),))
+        self.assertEqual(self._runs("meson setup gen", "ruff check gen/")[0], ("ruff check",))
+
     def test_a_path_that_holds_its_files_beside_one_that_doesnt_is_a_run(self) -> None:
         self.assertEqual(self._runs("ruff check src nothing/")[0], ("ruff check",))
+        self.assertEqual(self._runs('ruff check "$RUNNER_TEMP/a.py" src/')[0], ("ruff check",))
+        # In a loop's folder, no path is judged, but what a variable lists is read.
+        loop = 'for d in a b; do (cd "$d" && ruff check src {}); done'
+        self.assertEqual(self._runs(loop.format('"$RUNNER_TEMP/b.py"'))[0], ("ruff check",))
+        with temp_project({**PYTHON, **_workflow(loop.format("$FILES"))}) as root:
+            [run] = make_context(root).facts.of(ToolRun)
+        self.assertEqual(run.unread, "`$FILES`")
+        # An address is no path of the project.
+        self.assertEqual(self._runs("ruff check https://example.com/a.py")[0], ("ruff check",))
 
     def test_a_flag_before_the_path_does_not_hide_it(self) -> None:
         """Only valued options (inert_commands.toml) take the next word; after a flag it is a path (upstream #574)."""
@@ -235,7 +321,7 @@ class PathsThatHoldNothingTests(unittest.TestCase):
         for line, tool, named in (
             ("shfmt -d /dev/null", "shfmt", "/dev/null"),
             ("shellcheck -x /dev/null", "shellcheck", "/dev/null"),
-            ("fprettify --diff empty/", "fprettify", "empty/"),
+            ("fprettify -r empty/", "fprettify", "empty/"),
             ("ruff check --fix nothing/", "ruff check", "nothing/"),
             ("mypy --strict nothing/", "mypy", "nothing/"),
             ("ruff check --select E nothing/", "ruff check", "nothing/"),
@@ -256,6 +342,10 @@ class PathsThatHoldNothingTests(unittest.TestCase):
             self._runs("ruff check --conf ruff.toml")[1],
             (("ruff check", "no file of the project's code is among the paths it names: ruff.toml"),),
         )
+
+    def test_a_glob_s_braces_are_its_alternatives(self) -> None:
+        """`src/*.{py,pyi}` matches `src/app.py`, as prettier's and the shell's globs do (#714)."""
+        self.assertEqual(self._runs("ruff check 'src/*.{pyi,py}'")[0], ("ruff check",))
 
     def test_a_globstar_and_a_go_package_pattern_name_what_they_match(self) -> None:
         """`**/` matches no folder too (`src/**/*.py` matches `src/app.py`); Go's `./...` is the folder and below."""
@@ -281,15 +371,42 @@ class PathsThatHoldNothingTests(unittest.TestCase):
 
     def test_an_option_s_value_and_a_bare_word_are_not_taken_for_paths(self) -> None:
         self.assertEqual(self._runs("ruff check --output-file reports/out.txt")[0], ("ruff check",))
-        self.assertEqual(self._runs("ruff check app")[0], ("ruff check",))
+        self.assertEqual(self._runs("mypy app")[0], ("mypy",))
 
     def test_a_test_run_s_paths_are_judged_by_what_an_earlier_step_makes(self) -> None:
         """A test run given a folder an earlier step of its job makes is a run (upstream #476)."""
         self.assertEqual(self._runs("mkdir -p build/tests", "pytest build/tests")[0], ("pytest",))
         self.assertEqual(self._runs("pytest build/tests")[0], ())
 
+    def test_a_step_makes_the_paths_its_words_and_option_values_name_where_it_runs(self) -> None:
+        """Not an option itself, a lone option letter, or a value that is not one path (#856)."""
+        for lines, ran in (
+            (("cd sub && mkdir -p gen/t && pytest gen/t",), True),
+            (("cd sub && tool -B && pytest gone/t",), False),
+            (("tool --into=gen/t", "pytest gen/t"), True),
+            (("tool --define=out=gen/t", "pytest gen/t"), False),
+            (("tool --gen/t", "pytest gen/t"), False),
+        ):
+            with self.subTest(lines=lines):
+                self.assertEqual(self._runs(*lines)[0] == ("pytest",), ran)
+
 
 _MADE = "no path it names is in the repository or made by an earlier step of its job"
+
+
+class BuildTreesOutsideTests(unittest.TestCase):
+    def test_a_configure_outside_the_project_makes_a_tree_only_from_the_checkout(self) -> None:
+        """Upstream #770: `cd /srv/build && cmake "$GITHUB_WORKSPACE"` builds the project there."""
+        for line, trees in (
+            ('cmake "$GITHUB_WORKSPACE"', ["/srv/build"]),
+            ('cmake -S "$GITHUB_WORKSPACE"', ["/srv/build"]),
+            ('cmake "$GITHUB_WORKSPACE" -B out', ["/srv/build/out"]),
+            # A bare `-B`, which cmake rejects, names no tree: it builds where it runs.
+            ('cmake "$GITHUB_WORKSPACE" -B', ["/srv/build"]),
+            ("cmake ..", []),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(list(build_trees(dataclasses.replace(command(line), directory="/srv/build"))), trees)
 
 
 class TestPathsNothingMakesTests(unittest.TestCase):
@@ -298,8 +415,10 @@ class TestPathsNothingMakesTests(unittest.TestCase):
     One given paths whose existence can't be known is unknown.
     """
 
+    TESTS: Mapping[str, str] = {"tests/test_app.py": "def test_x():\n    pass\n"}
+
     def _facts(self, *lines: str, files: Mapping[str, str] | None = None) -> Facts:
-        project = {**PYTHON, "tests/test_app.py": "def test_x():\n    pass\n", **(files or {}), **_workflow(*lines)}
+        project = {**PYTHON, **self.TESTS, **(files or {}), **_workflow(*lines)}
         with temp_project(project) as root:
             return make_context(root).facts
 
@@ -308,6 +427,37 @@ class TestPathsNothingMakesTests(unittest.TestCase):
 
     def _inert(self, *lines: str, files: Mapping[str, str] | None = None) -> tuple[tuple[str, str], ...]:
         return tuple((run.tool, run.reason) for run in self._facts(*lines, files=files).of(InertRun))
+
+    def test_what_a_test_run_s_path_is_judged_by(self) -> None:
+        """Only a project path is judged: not a variable, a variable folder, a URL or a path outside the checkout.
+        Go's `./...` is the folder it runs in (#858)."""
+        go = {"go.mod": "module example.com/x\n", "a.go": "package x\n", "a_test.go": "package x\n"}
+        sub = {**go, "sub/go.mod": "module example.com/s\n", "sub/b_test.go": "package s\n"}
+        for line, files, runs in (
+            ('pytest "$TESTS"', None, ("pytest",)),
+            ('cd "$DIR" && pytest tests/gone.py', None, ("pytest",)),
+            ("pytest http://example.com/t.py", None, ("pytest",)),
+            ("cd /srv/work && pytest tests/gone.py", None, ("pytest",)),
+            ("pytest tests/", None, ("pytest",)),
+            ("pytest tests/test_app.py::test_x", None, ("pytest",)),
+            ("pytest tests/gone", None, ()),
+            ("go test ./...", go, ("go test",)),
+            ("cd sub && go test ./...", sub, ("go test",)),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(self._runs(line, files=files), runs)
+
+    def test_a_folder_below_or_outside_the_checkout_reaches_its_files_or_none(self) -> None:
+        """`tests/...` is `tests/` and the folders below it, which hold its files; in a step's absolute
+        `working-directory`, `tests/gone.py` is outside the checkout, so not judged."""
+        for step in (
+            {"run": "pytest tests/gone.py", "working-directory": "/srv/work"},
+            {"run": "pytest ./... tests/gone.py"},
+            {"run": "pytest tests/... tests/gone.py"},
+        ):
+            workflow = json.dumps({"jobs": {"t": {"runs-on": "ubuntu-latest", "steps": [step]}}})
+            with self.subTest(step=step), temp_project({**PYTHON, **self.TESTS, GITHUB_WORKFLOW: workflow}) as root:
+                self.assertEqual([run.tool for run in make_context(root).facts.of(ToolRun)], ["pytest"])
 
     def test_paths_nothing_makes_are_no_run(self) -> None:
         for line, named in (
@@ -363,10 +513,44 @@ class TestPathsNothingMakesTests(unittest.TestCase):
         self.assertEqual(self._runs("pytest tests nothing/"), ("pytest",))
 
     def test_a_path_an_earlier_step_makes_is_a_run(self) -> None:
-        for made in ("mkdir -p build", "mkdir -pbuild", "touch build/tests", "echo x > build", "cp -r tests build"):
+        compound = ("{ echo x; } > build", "if true; then echo x; fi > build", "while false; do :; done >> build")
+        wrapped = ("echo x | sudo tee build", "ls | xargs touch build")
+        made_by = ("mkdir -p build", "mkdir -pbuild", "touch build/tests", "echo x > build", "cp -r tests build")
+        for made in (*made_by, *compound, *wrapped):
             with self.subTest(made=made):
                 self.assertEqual(self._runs(made, "pytest build/tests"), ("pytest",))
         self.assertEqual(self._runs("mkdir -p build/tests/unit", "pytest build/tests"), ("pytest",))
+
+    def test_a_file_a_wrapped_writer_makes_is_the_job_s_not_the_project_s(self) -> None:
+        """`sudo tee` and `xargs touch` write as `tee` and `touch` do: a run on what they wrote covers none of the
+        project (#856)."""
+        for made in ("echo x | tee gen.py", "echo x | sudo tee gen.py", "ls | xargs touch gen.py", "echo x > gen.py"):
+            with self.subTest(made=made):
+                with temp_project({**PYTHON, **_workflow(made, "ruff check gen.py")}) as root:
+                    runs = make_context(root).facts.of(ToolRun)
+                self.assertEqual([(run.tool, run.scope) for run in runs], [("ruff check", ())])
+
+    def test_a_build_tree_a_configure_names_is_made(self) -> None:
+        """A build makes folders, not source files, but anything may be in the tree a configure makes."""
+        for made in ("cmake -B build", "cmake -S . -Bbuild", "meson setup build"):
+            with self.subTest(made=made):
+                self.assertEqual(self._runs(made, "pytest build/test_gen.py"), ("pytest",))
+        # A tree is named from where the configure runs.
+        self.assertEqual(self._runs("cd sub && cmake -B build", "pytest sub/build/test_gen.py"), ("pytest",))
+        # meson's source folder, after the build tree, is no tree.
+        self.assertEqual(self._runs("meson setup build src", "pytest src/test_gen.py"), ())
+
+    def test_a_configure_names_no_other_build_tree(self) -> None:
+        """Another folder, a bare `-B` or none names no build tree."""
+        for made in ("cmake -B other", "cmake -B", "meson setup", "meson setup --wipe"):
+            with self.subTest(made=made):
+                self.assertEqual(self._runs(made, "pytest build/test_gen.py"), ())
+
+    def test_a_test_run_makes_no_path(self) -> None:
+        """#773: a test runner is no build, so a path no step makes stays missing after it."""
+        for earlier in ("ctest --test-dir build", "npm test"):
+            with self.subTest(earlier=earlier):
+                self.assertEqual(self._runs(earlier, "pytest gone/"), ())
 
     def test_a_path_made_only_later_is_not_there_when_it_runs(self) -> None:
         self.assertEqual(self._runs("pytest build/tests", "mkdir -p build"), ())
@@ -395,11 +579,14 @@ class TestPathsNothingMakesTests(unittest.TestCase):
         self.assertEqual([run.tool for run in runs if run.tool == "pytest"], ["pytest"])
 
     def test_a_glob_no_file_of_the_repository_matches_is_unknown(self) -> None:
-        facts = self._facts("pytest 'gen/*_test.py'")
+        facts = self._facts("pytest 'gen/*_test.py' 'more/*_test.py'")
         self.assertEqual((facts.of(ToolRun), facts.of(InertRun)), ((), ()))
-        unknown = [found for found in facts.of(Unknown) if found.subject == "the pytest run"]
-        self.assertEqual(len(unknown), 1, facts.of(Unknown))
-        self.assertIn("gen/*_test.py", unknown[0].reason)
+        [run] = facts.of(Command)
+        reason = "whether a path it names is there when it runs is not known: gen/*_test.py, more/*_test.py"
+        expected = Unknown(
+            origin=run.origin, subject="the pytest run", reason=reason, hides="settings", tools=("pytest",)
+        )
+        self.assertEqual([found for found in facts.of(Unknown) if found.subject == "the pytest run"], [expected])
 
     def test_a_variable_is_not_judged(self) -> None:
         """A run given only variables is neither inert nor unknown; a literal path beside them is judged (#476)."""
@@ -416,7 +603,14 @@ class TestPathsNothingMakesTests(unittest.TestCase):
         files = {"scripts/run.sh": "echo hi\n", "test/a.bats": "@test 'x' { true; }\n"}
         self.assertIn("kcov", self._runs("kcov out/ scripts/run.sh", files=files))
         self.assertIn("kcov", self._runs("kcov out/ bats test", files=files))
-        self.assertIn(("kcov", f"{_MADE}: build/run_tests"), self._inert("kcov out/ build/run_tests", files=files))
+        for line in ("kcov out/ build/run_tests", "kcov out/ build/run_tests test"):
+            with self.subTest(line=line):
+                self.assertIn(("kcov", f"{_MADE}: build/run_tests"), self._inert(line, files=files))
+        # Only the word after the report directory is read: what follows is the command's.
+        self.assertEqual(self._inert("kcov out/ scripts/run.sh gone/args", files=files), ())
+        self.assertEqual(
+            self._inert("kcov out/ gone/run scripts/run.sh", files=files), (("kcov", f"{_MADE}: gone/run"),)
+        )
 
     def test_the_finding_says_why(self) -> None:
         with temp_project({**PYTHON, **_workflow("pytest build/tests")}) as root:
@@ -521,6 +715,32 @@ class UndeclaredMixPackageTests(unittest.TestCase):
             )
         }
         self.assertIn("Sobelow", self._runs("", files=action))
+
+
+class ForeignSourcesTests(unittest.TestCase):
+    """A run naming only source files its job wrote reaches no project code; one also naming a project file, in the
+    folder it runs in, does (#858)."""
+
+    CPP: Mapping[str, str] = {
+        "CMakeLists.txt": "cmake_minimum_required(VERSION 3.20)\nproject(p CXX)\nadd_executable(app main.cpp)\n",
+        "main.cpp": "int main() {}\n",
+        "sub/lib.cpp": "int f() { return 0; }\n",
+    }
+
+    def _scope(self, *steps: Mapping[str, str]) -> list[tuple[str, ...]]:
+        workflow = json.dumps({"jobs": {"t": {"runs-on": "ubuntu-latest", "steps": list(steps)}}})
+        with temp_project({**self.CPP, GITHUB_WORKFLOW: workflow}) as root:
+            return [run.scope for run in make_context(root).facts.of(ToolRun) if run.tool == "clang-tidy"]
+
+    def test_only_written_sources_reach_nothing(self) -> None:
+        write = {"run": "echo 'int x;' > gen.cpp"}
+        self.assertEqual(self._scope(write, {"run": "clang-tidy gen.cpp"}), [()])
+        self.assertEqual(self._scope(write, {"run": "clang-tidy gen.cpp -Dx.cpp"}), [()])
+        self.assertEqual(self._scope(write, {"run": "clang-tidy main.cpp gen.cpp"}), [(".",)])
+
+    def test_a_project_file_the_job_overwrites_is_found_in_the_folder_it_runs_in(self) -> None:
+        write = {"run": "echo 'int x;' > lib.cpp", "working-directory": "sub"}
+        self.assertEqual(self._scope(write, {"run": "clang-tidy lib.cpp", "working-directory": "sub"}), [("sub",)])
 
 
 if __name__ == "__main__":

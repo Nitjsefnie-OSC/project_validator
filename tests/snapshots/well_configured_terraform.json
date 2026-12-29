@@ -89,7 +89,7 @@
           "push"
         ],
         "forks": true,
-        "jobs": 9,
+        "jobs": 7,
         "oses": [
           "linux",
           "macos",
@@ -98,31 +98,18 @@
       },
       "group": "CI",
       "subject": "the CI",
-      "text": "runs on pull_request, push; pull requests from forks run it; 9 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
+      "text": "runs on pull_request, push; pull requests from forks run it; 7 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
     },
     {
       "data": {
-        "how": "typos (or codespell)"
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": []
       },
-      "group": "You could also use",
-      "subject": "spelling in code and comments",
-      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
-    },
-    {
-      "data": {
-        "how": "reuse lint"
-      },
-      "group": "You could also use",
-      "subject": "licence and copyright headers",
-      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
-    },
-    {
-      "data": {
-        "how": "gitlint (or commitlint)"
-      },
-      "group": "You could also use",
-      "subject": "commit message lint",
-      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions"
     }
   ],
   "answers": {
@@ -206,7 +193,9 @@
           {
             "answer": "yes",
             "committed": [],
+            "inside": 0,
             "language": "Terraform",
+            "tracked": 14,
             "unit": "."
           }
         ]
@@ -235,6 +224,23 @@
     ],
     "copy-paste-detection": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Terraform",
+            "level": "detected",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Terraform",
         "units": [
@@ -255,6 +261,61 @@
     ],
     "coverage": [
       {
+        "apart": [
+          {
+            "branch": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "language": "Terraform",
+            "line": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "named": [
+              "only in test code"
+            ],
+            "path": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "region": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "statement": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Terraform",
         "units": [
@@ -313,6 +374,23 @@
     ],
     "dependency-audit": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Terraform",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Terraform",
         "units": [
@@ -401,6 +479,39 @@
     ],
     "formatting": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "terraform fmt": {
+                "can": {
+                  "apply": "terraform fmt -recursive",
+                  "check": "terraform fmt -check -recursive"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Terraform",
+            "level": "check",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "terraform fmt": {
+                "levels": [
+                  "check"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Terraform",
         "units": [
@@ -437,6 +548,23 @@
     ],
     "function-limits": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Terraform",
+            "level": "limits",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Terraform",
         "units": [
@@ -513,6 +641,23 @@
     ],
     "link-check": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Terraform",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Terraform",
         "units": [
@@ -533,6 +678,23 @@
     ],
     "migration-safety": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Terraform",
+            "level": "linted",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Terraform",
         "units": [
@@ -553,6 +715,23 @@
     ],
     "mutation-testing": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Terraform",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Terraform",
         "units": [
@@ -634,6 +813,23 @@
     ],
     "schema-compatibility": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Terraform",
+            "level": "breaking",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Terraform",
         "units": [
@@ -655,6 +851,23 @@
     "schema-declared": [],
     "schema-examples": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Terraform",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Terraform",
         "units": [
@@ -675,6 +888,23 @@
     ],
     "schema-validation": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Terraform",
+            "level": "validates",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Terraform",
         "units": [
@@ -712,6 +942,66 @@
     ],
     "security-scanning": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "KICS": {
+                "can": {
+                  "scans": "kics scan -p ."
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "checkov": {
+                "can": {
+                  "scans": "checkov -d ."
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "terrascan": {
+                "can": {
+                  "scans": "terrascan scan"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "tfsec": {
+                "can": {
+                  "scans": "tfsec . (now trivy)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "trivy": {
+                "can": {
+                  "scans": "trivy config --exit-code 1 ."
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Terraform",
+            "level": "scans",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "checkov": {
+                "levels": [
+                  "scans"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Terraform",
         "units": [
@@ -775,6 +1065,96 @@
     ],
     "static-analysis": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "tflint": [
+                ".tflint.hcl"
+              ]
+            },
+            "known": {
+              "KICS": {
+                "can": {
+                  "checks": "kics scan -p ."
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "checkov": {
+                "can": {
+                  "checks": "checkov -d ."
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "terraform validate": {
+                "can": {
+                  "checks": "terraform init -backend=false && terraform validate"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "terrascan": {
+                "can": {
+                  "checks": "terrascan scan"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "tflint": {
+                "can": {
+                  "checks": "tflint (rulesets in .tflint.hcl)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "tfsec": {
+                "can": {
+                  "checks": "tfsec . (now trivy)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "trivy": {
+                "can": {
+                  "checks": "trivy config --exit-code 1 ."
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Terraform",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "checkov": {
+                "levels": [
+                  "checks"
+                ],
+                "read": []
+              },
+              "terraform validate": {
+                "levels": [
+                  "checks"
+                ],
+                "read": []
+              },
+              "tflint": {
+                "levels": [
+                  "checks"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Terraform",
         "units": [
@@ -868,6 +1248,42 @@
     ],
     "tests": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "terraform test": [
+                "tests/name.tftest.hcl"
+              ]
+            },
+            "known": {
+              "terraform test": {
+                "can": {
+                  "runs": "terraform test"
+                },
+                "needs_definition": true,
+                "required": false
+              }
+            },
+            "language": "Terraform",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "terraform test": {
+                "levels": [
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Terraform",
         "units": [
@@ -914,6 +1330,23 @@
     ],
     "type-checking": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Terraform",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Terraform",
         "units": [
@@ -967,9 +1400,7 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -987,6 +1418,208 @@
       }
     ]
   },
+  "notes": [
+    {
+      "check": "ci-build-types",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "compile-commands",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "compiler-extensions",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "compiler-warnings",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "copy-paste-detection",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "coverage",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "dependency-audit",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "file-soundness",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "the project holds no binary or asset files (images, PDFs, fonts, media, archives)",
+      "unit": null
+    },
+    {
+      "check": "function-limits",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "fuzz-testing",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "hardening",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "link-check",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "migration-safety",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "mutation-testing",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "out-of-source-build",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "sanitizers",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "schema-compatibility",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "schema-declared",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "schema-examples",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "top-level-guard",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "type-checking",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "warnings-as-errors",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Terraform",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (spelling in code and comments): typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (licence and copyright headers): reuse lint: every file says its licence and copyright, so reusing a file keeps its terms",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (commit message lint): gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on",
+      "unit": null
+    }
+  ],
   "results": {
     "action-pinning": {
       "details": [],
@@ -1054,7 +1687,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "4 YAML files parse, and CI checks them with check-jsonschema",
+      "message": "4 YAML files parse, and CI reads them with GitHub Actions, check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -1069,8 +1702,7 @@
     },
     "dependency-updates": {
       "details": [
-        "packages: .github/dependabot.yml",
-        "GitHub Actions: .github/dependabot.yml"
+        "GitHub Actions and packages: .github/dependabot.yml"
       ],
       "message": "packages: the dependencies are updated by Dependabot (terraform); GitHub Actions: the references are updated by Dependabot (github-actions)",
       "status": "PASS"
@@ -1188,11 +1820,6 @@
     "static-analysis": {
       "details": [],
       "message": "terraform validate, tflint (.tflint.hcl) and checkov run",
-      "status": "PASS"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
       "status": "PASS"
     },
     "tests-run": {

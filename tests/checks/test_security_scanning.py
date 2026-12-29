@@ -81,7 +81,7 @@ class SecurityScanningTests(unittest.TestCase):
         for tool, steps in cases:
             with self.subTest(tool=tool, steps=steps):
                 result = self._run(_steps(*steps))
-                self.assertEqual((result.status, result.held), (Status.WARN, "weaker"), result)
+                self.assertEqual((result.status, result.causes), (Status.WARN, ("alert-threshold",)), result)
                 self.assertIn(f"{tool} runs, but fails only GitHub's code-scanning check", result.message)
                 self.assertIn(C_HINT, result.details)
 
@@ -138,7 +138,10 @@ class SecurityScanningTests(unittest.TestCase):
                     self.assertNotEqual(result, _found("semgrep"))
                     self.assertIn("no code security scanning found in what CI runs", result.message)
                 else:
-                    self.assertEqual(result, _found("semgrep"))
+                    # The layout's language beside the fixture's C++ labels the result (#738).
+                    found = _found("semgrep")
+                    self.assertEqual(result.status, found.status)
+                    self.assertTrue(result.message.endswith(found.message), result.message)
 
     def test_the_scanners_read_their_languages_only(self) -> None:
         self.assertEqual([tool.name for tool in multi_language_scanners(frozenset({"Lua"}))], ["semgrep"])
@@ -165,7 +168,7 @@ class SecurityScanningTests(unittest.TestCase):
         for provider in UNSTRUCTURED_CI_FILES:
             with self.subTest(ci=provider):
                 result = self._run(ci_running(provider, "ctest"))
-                self.assertEqual(result.status, Status.ERROR)
+                self.assertEqual(result.status, Status.UNKNOWN)
 
     def test_a_language_no_known_scanner_handles_is_skipped(self) -> None:
         answer = tool_answer(SECURITY, SCANS, "Lang", Facts(()), ())
@@ -264,6 +267,8 @@ class SecurityLintTests(unittest.TestCase):
         }
         files = {**_workspace("unsafe_code = 'forbid'"), **named}
         self.assertEqual(checked_with_steps(security_scanning, files, "cargo build").status, Status.PASS)
+        nested = {**_workspace("unsafe_code = 'forbid'", members=("crates/a",)), **_crate("crates/a", opts_in=True)}
+        self.assertEqual(checked_with_steps(security_scanning, nested, "cargo build").status, Status.PASS)
 
     def test_the_root_package_s_own_lints_cover_only_its_crate(self) -> None:
         """A root package's `[lints]` apply to it alone; members need `[workspace.lints]` (found in 40cef7d3)."""
@@ -277,6 +282,54 @@ class SecurityLintTests(unittest.TestCase):
         )
         self.assertEqual(result.status, Status.FAIL)
         self.assertEqual(checked_with_steps(security_scanning, root, "cargo build").status, Status.PASS)
+        # A member under the root's src/ is its own crate, as Cargo's packages say, not the root's (#913).
+        nested = {
+            **root,
+            "Cargo.toml": "[package]\nname = 'app'\n[workspace]\nmembers = ['src/tools/x']\n"
+            "[lints.rust]\nunsafe_code = 'forbid'\n",
+            "src/tools/x/Cargo.toml": "[package]\nname = 'x'\n",
+            "src/tools/x/src/lib.rs": "",
+        }
+        result = checked_with_steps(security_scanning, nested, "cargo build --workspace")
+        self.assertEqual(result.status, Status.FAIL, result)
+
+    def test_cargo_configuration_or_a_crate_less_manifest_covers_the_build(self) -> None:
+        """Root `.cargo/config.toml` rustflags forbid unsafe code build-wide; with no crate root found, the root's
+        `[lints]` count for it (#913)."""
+        forbid = {".cargo/config.toml": '[build]\nrustflags = ["-F", "unsafe_code"]\n'}
+        member = {"Cargo.toml": "[workspace]\nmembers = ['a']\n", **_crate("a", opts_in=False)}
+        rootless = {"Cargo.toml": "[package]\nname = 'app'\n[lints.rust]\nunsafe_code = 'forbid'\n"}
+        member_only = {"Cargo.toml": "[workspace]\nmembers = ['a']\n", "a/Cargo.toml": "[package]\nname = 'a'\n"}
+        lints = {"a/Cargo.toml": "[package]\nname = 'a'\n[lints.rust]\nunsafe_code = 'forbid'\n"}
+        for files, status in (
+            ({**member, **forbid}, Status.PASS),
+            (rootless, Status.PASS),
+            ({**member_only, **lints}, Status.FAIL),
+        ):
+            with self.subTest(files=sorted(files)):
+                self.assertEqual(checked_with_steps(security_scanning, files, "cargo build").status, status)
+
+    def test_a_crate_is_the_deepest_cargo_package_not_another_build_s_target(self) -> None:
+        from project_validator.ecosystems.rust.lints import crate_of
+        from tests.support import project_facts
+
+        files = {
+            "Cargo.toml": "[package]\nname = 'app'\n",
+            "native/CMakeLists.txt": "project(n C)\nadd_library(n a.c)\n",
+        }
+        self.assertEqual(crate_of("native/src/x.rs", project_facts(files)), ".")
+
+    def test_a_member_s_cargo_configuration_forbids_unsafe_code_for_runs_from_there(self) -> None:
+        """`one/.cargo/config.toml` rustflags reach `one` only when cargo runs in one/ or below (#968)."""
+        files = {
+            "Cargo.toml": "[workspace]\nmembers = ['one']\n",
+            "one/Cargo.toml": "[package]\nname = 'one'\n",
+            "one/src/lib.rs": "",
+            "one/.cargo/config.toml": '[build]\nrustflags = ["-F", "unsafe_code"]\n',
+        }
+        for line, status in (("cd one && cargo build", Status.PASS), ("cargo build", Status.FAIL)):
+            with self.subTest(line=line):
+                self.assertEqual(checked_with_steps(security_scanning, files, line).status, status)
 
     def test_module_level_or_allowed_unsafe_code_does_not_count(self) -> None:
         build = github_job("x", "cargo build")

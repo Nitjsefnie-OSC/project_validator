@@ -8,7 +8,7 @@ import unittest
 from project_validator.build_systems.bazel.build import BAZEL
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Status
-from project_validator.facts import Command, Facts
+from project_validator.facts import Command, Facts, PartlyRead
 from tests.support import GITHUB_WORKFLOW, github_job, make_context, temp_project
 
 CXX = {"MODULE.bazel": 'module(name = "app")\n', "BUILD.bazel": 'cc_test(name = "t", srcs = ["t.cc"])\n', "t.cc": ""}
@@ -75,6 +75,7 @@ class BazelrcTests(unittest.TestCase):
             self.assertEqual(warnings_as_errors.run(make_context(root)).status, Status.FAIL)
         facts = _facts({".bazelrc": "build -c opt\n", **github_job("ubuntu-latest", "bazel build //...")})
         [expanded] = (command for command in facts.of(Command) if "--ignore_all_rc_files" in command.argv)
+        # Bazel sets build_types; only other ecosystems leave it None.
         self.assertEqual(BAZEL.build_types(expanded), {"release"})  # type: ignore[misc]
 
     def test_the_config_of_the_hosts_os_applies_where_it_is_enabled(self) -> None:
@@ -96,6 +97,18 @@ class BazelrcTests(unittest.TestCase):
                 [expanded] = _expanded(facts)
                 self.assertNotIn("--copt=/WX", expanded)
 
+    def test_the_command_line_enables_or_disables_the_hosts_config_too(self) -> None:
+        """#916: the command line comes after the rc files, so it decides."""
+        rc = CATCH2_RC.replace("build --enable_platform_specific_config\n", "")
+        facts = _facts(
+            {".bazelrc": rc, **github_job("windows-latest", "bazel build --enable_platform_specific_config //...")}
+        )
+        [expanded] = _expanded(facts)
+        self.assertEqual(expanded[-3:], ("--copt=/WX", "--enable_platform_specific_config", "//..."))
+        off = "bazel build --noenable_platform_specific_config //..."
+        [expanded] = _expanded(_facts({".bazelrc": CATCH2_RC, **github_job("windows-latest", off)}))
+        self.assertNotIn("--copt=/WX", expanded)
+
     def test_a_command_in_a_directory_of_the_workspace_reads_the_workspaces_rc_file(self) -> None:
         step = {"run": "bazel build //...", "working-directory": "pkg"}
         workflow = {"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": [step]}}}
@@ -115,6 +128,17 @@ class BazelrcTests(unittest.TestCase):
             [("bazel", "--ignore_all_rc_files", "build", "--copt=-Werror", "--copt=-Wall", "--copt=-Wextra", "//...")],
         )
 
+    def test_lines_go_on_past_backslashes_comments_are_dropped_and_try_import_reads(self) -> None:
+        files = {
+            ".bazelrc": "try-import %workspace%/user.bazelrc\nbuild --copt=-Wall # don't\n",
+            "user.bazelrc": "build --copt=-Werror\\\n--copt=-Wextra\\\n--copt=-Wpedantic\n",
+            **github_job("ubuntu-latest", "bazel build //..."),
+        }
+        facts = _facts(files)
+        options = ("--copt=-Werror", "--copt=-Wextra", "--copt=-Wpedantic", "--copt=-Wall")
+        self.assertEqual(_expanded(facts), [("bazel", "--ignore_all_rc_files", "build", *options, "//...")])
+        self.assertEqual(facts.of(PartlyRead), ())
+
     def test_an_rc_file_the_command_names_is_read_after_the_workspaces(self) -> None:
         files = {".bazelrc": "build --copt=-Wall\n", "ci/ci.bazelrc": "build --copt=-Werror\n"}
         facts = _facts({**files, **github_job("ubuntu-latest", "bazel --bazelrc=ci/ci.bazelrc build //...")})
@@ -133,6 +157,19 @@ class BazelrcTests(unittest.TestCase):
             ],
         )
 
+    def test_a_line_that_does_not_split_is_noted_and_the_rest_read(self) -> None:
+        """An unclosed quote: its line is skipped and noted, at its first line (#853)."""
+        rc = "build --copt=-Wall\nbuild --copt='-Werror \\\n  --x\nbuild --copt=-Wextra\n"
+        with temp_project({"MODULE.bazel": "", ".bazelrc": rc, **github_job("b", "bazel build //...")}) as root:
+            facts = make_context(root).facts
+        [argv] = [fact.argv for fact in facts.of(Command) if fact.via]
+        self.assertIn("--copt=-Wall", argv)
+        self.assertIn("--copt=-Wextra", argv)
+        notes = [(str(fact.origin), fact.subject, fact.reason) for fact in facts.of(PartlyRead)]
+        skipped = "a line that does not split into words is skipped: "
+        self.assertEqual([(origin, subject) for origin, subject, _ in notes], [(".bazelrc:2", "the file .bazelrc")])
+        self.assertTrue(notes[0][2].startswith(skipped), notes)
+
     def test_nothing_is_expanded_without_options_or_where_rc_files_are_ignored(self) -> None:
         ignoring = ("bazel", "--ignore_all_rc_files", "build", "//...")
         for files, expected in (
@@ -150,6 +187,15 @@ class BazelrcTests(unittest.TestCase):
         ):
             with self.subTest(files=files):
                 self.assertEqual(_expanded(_facts(files)), expected)
+
+    def test_a_config_the_rc_files_name_for_a_command_brings_its_options(self) -> None:
+        """`build --config=strict` in the rc files, not on the command line; a test is a build too."""
+        rc = "build --config=strict\nbuild:strict --copt=-Werror\ntest:strict --test_output=errors\n"
+        facts = _facts({".bazelrc": rc, **github_job("ubuntu-latest", "bazel test //...")})
+        self.assertEqual(
+            _expanded(facts),
+            [("bazel", "--ignore_all_rc_files", "test", "--copt=-Werror", "--test_output=errors", "//...")],
+        )
 
     def test_configs_that_bring_each_other_end(self) -> None:
         rc = "build:a --config=b --copt=-Wall\nbuild:b --config=a --copt=-Werror\n"

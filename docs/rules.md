@@ -3,12 +3,15 @@
 These rules override `docs/checks.md` and the ecosystem pages where they differ. Where they say nothing, the docs
 apply. Dates and history are in the decision log at the end.
 
+They judge facts. How the repository is read into facts (what a command runs, which files a build compiles, where a
+setting applies) is in [reading.md](reading.md); how results become a score, in [score.md](score.md).
+
 ## Principles
 
 1. **Judge the process, not the snapshot.** What is judged is the process that keeps code conforming. The status
    says whether that process has a hole; the score says how big the hole is.
 2. **One ladder** for every check, language and unit. Importance changes a check's weight, never its status.
-3. **All code is product** unless it is tests, the documentation site, test data, vendored, or named by the project
+3. **All code is product** unless it is tests, the documentation site's, test data, vendored, or named by the project
    in the repository.
 4. **Worst of.** Every unit and language is judged on its own code; the project's status is the worst cell.
 5. **Only the repository counts.** Exceptions must be written in it, named and reasoned, and are listed in the
@@ -44,12 +47,24 @@ apply. Dates and history are in the decision log at the end.
 - **SKIP:** not asked: no section on the language's ecosystem page, no named tool supports the dialect, or nothing
   to judge (`dependency-updates` with nothing to update, `dependency-audit` with no dependency declared). A SKIP
   names what it saw when there is something worth a look (docs-site code no test reaches: its files and lines).
-- **UNKNOWN:** whether it is in effect depends on something not in the repository (an outside workflow may run
-  nothing). Say what.
+- **UNKNOWN:** whether it is in effect depends on something not read (an outside workflow may run nothing). Say
+  what. An error unless `--allow-unknown`, which judges by what was read. In each cell:
+  1. A defect the repository shows (a breaching suppression, a known gate that misses a file, a file that does not
+     parse) is FAIL, whatever is unknown.
+  2. An unknown that could add a gate, or its rest, lifts an absence FAIL or a rest WARN to UNKNOWN; never a PASS.
+  3. An unknown that could weaken what was found (its reach, its selection, a setting not read) lowers a PASS or WARN
+     to UNKNOWN.
+  4. It hides only what it could change (section 6).
+
+  Rule 1 comes before rule 2: code a known gate misses stays FAIL beside a job not read that might reach it.
+
+  Across cells and parts the worst wins: SKIP < PASS < WARN < UNKNOWN < FAIL.
 
 FAIL for nothing in effect holds for every check, `mutation-testing` included; it replaces "warns otherwise" in the
-docs. A clean tree with no gate is still FAIL: a snapshot is not a gate. The ledger books each WARN under its own
-cause (after merge, label, ...).
+docs. A clean tree with no gate is still FAIL: a snapshot is not a gate. Each rung and each reason a result falls
+short is a row of one table, `policy/causes.toml`, with its status and value. A run lands on the causes that describe
+it, a line's status is the worst of them, and the ledger books each line under its first (after merge, labelled pull
+request, core only, ...). The checks page lists the causes each check can land on.
 
 **"In effect"** depends on the kind of check:
 
@@ -58,12 +73,20 @@ cause (after merge, label, ...).
 - **Measurement** (`coverage`): measured in CI and enforced by a threshold that fails CI; measured only is
   report-only.
 - **Setting or service** (`dependency-updates`, shell strict mode): present and not switched off.
-- **Property** of the repository or build (`security-policy`, `license`, `compile-commands`, `status-badges`,
+- **Property** of the repository or build (`security-policy`, `license`, `compile-commands`,
   `out-of-source-build`, `top-level-guard`): present.
 
-**Status and score.** A FAIL keeps the share of code its gates reach; a WARN scores a flat 0.5. So a pre-merge gate
-missing 5% (FAIL, 0.95) can outscore an after-merge gate on everything (WARN, 0.5). The share is not capped: a cap
-would make the score depend on layout.
+**Status and score.** Each result splits its lines by cause (a histogram): passing, warning (and why), absent or
+not known. A line is worth the product of its causes' values (`policy/causes.toml`: warn rows 0.5, absent and unknown
+0); a slot fills the mean over its lines, times its strongest tool's strength, with no cliff. A passing place whose
+strongest tool is below half strength warns, turned down; at no strength it is absent. A FAIL keeps the share of code
+its gates reach; a WARN for code gated only after merge keeps its pre-merge lines whole. So a pre-merge gate missing
+5% (FAIL, 0.95) can outscore an after-merge gate on everything (WARN, 0.5). The share is not capped: a cap would make
+the score depend on layout. Folding the languages of one place keeps each language's lines. The tool-reach checks
+(formatting, analysis, type checking, warnings, coverage) give each file's lines the causes of the strongest tool
+reaching it: code gated before merge keeps its own, code only runs after merge reach adds after-merge to them, code no
+run reaches is absent. A breach, code no build compiles, or a file a target compiles without a setting makes its files'
+lines absent; the rest keep their causes.
 
 **Evidence beats configuration.** A file in the repository that breaks a check a CI gate seems to run shows the gate
 is not in effect for it (an ignore, a path filter, a mode that can't fail): FAIL, naming the file and the gate.
@@ -78,15 +101,15 @@ Each check names its core in a policy table. Without the core: FAIL. Core but no
 
 **The strongest tool wins,** for every check several tools can do. Each file takes the strongest tool reaching it; the
 check is the worst across files. Stronger means a better rung (before merge, after merge, UNKNOWN or unproven, by hand
-or absent), then core and rest over core alone. A weaker tool never lowers a file's verdict, and an unknown one never
-hides a PASS, nor a FAIL that rests on the repository (a breaching suppression) or on a known gate already reaching the
-file: an unknown stands for runs that may exist, not for undoing what is written. A suppression counts only when it
-silences a file's strongest tool (`# noqa` silences ruff too).
+or absent), then core and rest over core alone. A weaker tool never lowers a file's verdict; an unknown one follows the
+unknown rule (section 1). A suppression counts only when it
+silences a file's strongest tool (`# noqa` silences ruff too; any case, and `# flake8: noqa` the whole file).
 
 The core is the setting that makes the gate act on the language's standard set (its recommended warnings fail the
 build; one sanitizer runs). The rest goes beyond it (extra warning groups, a second sanitizer). A setting covering
-only named warnings is never the core. The per-language table lives in the policy files, drafted by this principle
-and reviewed by the maintainer. Cores agreed so far:
+only named warnings is never the core. The per-language table lives in the policy files
+(`compiler-warnings`: `policy/warning_cores.toml`), drafted by this principle and reviewed by the maintainer. Cores
+agreed so far:
 
 - **Shell strict mode:** `-e` (PowerShell: `$ErrorActionPreference = 'Stop'`). Rest: `-u` and, for bash and zsh,
   `pipefail`.
@@ -101,6 +124,12 @@ and reviewed by the maintainer. Cores agreed so far:
   Python `-X dev`; Kotlin none. Python code is reached by a CI run of it (a test runner or the script itself), as
   compiling reaches compiled code; code nothing runs is missed. Each tool counts under its own check: clippy is
   `static-analysis`, `EnforceCodeStyleInBuild` is `code-formatting`, warnings made errors are `warnings-as-errors`.
+  .NET analyzer packages and `EnforceCodeStyleInBuild` report at the severity `.editorconfig` gives their rules: a
+  build fails on them only with warnings as errors (or their own rules as errors, `-warnaserror:RCS1001`,
+  `<WarningsAsErrors>`) for every project they reach, or with their rules (IDE0055, the Style category), or every
+  diagnostic, at `error` in an `.editorconfig` above every such project; otherwise their run cannot fail (#964).
+  A known limit: a severity an `.editorconfig` sets in a section (`[tests/**.cs]`) counts for its whole folder, as
+  what is read keeps no section.
 - **`sanitizers`:** any one run before merge (ASan, Valgrind, UBSan, TSan, MSan, Go `-race`, Miri). Rest: the rest of
   the language's standard set. C and C++: a memory checker (ASan or Valgrind) plus UBSan; any one alone, TSan or MSan
   included, is WARN. C, C++ and Objective-C units whose build files show threads (`Threads::Threads`, `-pthread`,
@@ -117,7 +146,6 @@ and reviewed by the maintainer. Cores agreed so far:
     root with the recognised full text, matching the manifest.
   - `security-policy`: core, a SECURITY.md of the project's own (not GitHub's unedited template); rest, it says how
     to report privately (an email, a link, or private vulnerability reporting).
-  - `status-badges`: core, any status badge; rest, both a CI badge and a quality badge.
   - `out-of-source-build`, `compile-commands`, `top-level-guard`: one setting each (any one guard form for
     `top-level-guard`), no rest: present PASS, absent FAIL.
 
@@ -130,41 +158,71 @@ Bars that are not flags:
   (Go) counts as branch. None: FAIL. MC/DC or path coverage enforced by its own threshold (gcovr
   `--fail-under-condition` with `-fcondition-coverage`, dotnet-tarp `--tarp-fail-under-mcdc`) earns extra credit
   (`finer_coverage` in `policy/score.toml`); measured only, a note (#511).
+  A report's threshold (`coverage report --fail-under`) gates what the runs before it in its job measured: a
+  run's `--source` replaces the settings' `source`, and the report's own `--include` keeps to its paths (#763).
 - **`dependency-updates`:** FAIL: no updater, switched off (`open-pull-requests-limit: 0`, `"enabled": false`, an
   ignore matching all), or something that can be updated isn't (name it). WARN: no cooldown (Dependabot `cooldown`,
   Renovate `minimumReleaseAge`; any length). PASS: everything covered, with a cooldown.
 - **`data-wellformed`:** a file that doesn't parse, or that nothing in CI parses: FAIL. CI parsing all: PASS. A
   formatter's run (`prettier --check`, `biome check`) parses the files it reaches, by its settings and arguments,
-  as for code; where what it reaches is not known, the files nothing else parses are UNKNOWN (#749).
-- **`schema-validation`:** any file with a published schema not validated in CI: FAIL.
+  as for code; where what it reaches is not known, the files nothing else parses are UNKNOWN (#749). A parser's
+  run (`yamllint`, `jq`, `check-jsonschema`, the `check-json` hook) parses the files it names or its hook selects;
+  one naming only files outside the checkout (`$RUNNER_TEMP`) parses none, as does `jq`, `jsonlint` or `yq` given no
+  file: it reads its standard input. A filter, an option's values (`jq --arg n v`) and a filter file (`jq -f`) are no
+  files (`policy/command_lines.toml`). Validators of data (`ajv`, `frictionless`,
+  `ansible-lint`, Redocly) parse what they are given, prettier parses XML with its XML plugin, and build tools read
+  their build files (`pubspec.yaml`, `buf.yaml`, `Chart.yaml`, `packages.lock.json`) (#759): the one where they run
+  or above it, or in a folder they are given; a workspace's members' too (Cargo, Maven); an image build its `-f`
+  Dockerfile, else its context's (#866).
+- **`schema-validation`:** any file with a published schema not validated in CI: FAIL. A program refusing an invalid
+  manifest or lock file (`cargo`, `npm`) validates the one it reads, as above (#866).
 
 ## 3. Product, auxiliary, test data
 
-- **Product:** all code outside vendored directories (known names, submodules, or named in the repository file),
+- **Product:** all code but the roles below (tests, the documentation site's, named auxiliary, test data, vendored),
   wherever it is and whatever its size: `scripts/`, `tools/`, `ci/`, `docs/`, `examples/`, `benchmarks/`, a root
   `release.sh`, one C file in a C++ project, a generator in `src/`, a testing library, code in hidden service folders
   (`.github/`, `.ci/`, `.devcontainer/`, ...). Build files (CMake, Bazel, Meson) are product at full strength.
 - **Every language in every unit is asked every check;** the score weighs each by its share of the lines. There is
   no automatic "main language".
-- **Reduced tier:** its FAIL is shown as WARN, but scored as a failure at half weight, never as a WARN's credit.
-  Three ways in:
-  - **Tests,** automatically: identified by test directories, test file names, test frameworks. Fuzz harnesses
+- **Reduced tier:** its FAIL is a FAIL, scored at half weight (`policy/score.toml` `[tiers]`: each tier's weight and
+  the checks it is asked); `--require-tier core` leaves it out of the exit (#934). Three ways in:
+  - **Tests,** automatically: identified by test directories, test file names, test frameworks; a unit of tests is
+    auxiliary as a whole (a unit of templates is product, below). Fuzz harnesses
     (by their entry point or framework) are tests; whether they run is `fuzz-testing`'s question, not `tests-run`'s.
-  - **The documentation site,** automatically: identified by its configuration (Sphinx, MkDocs, Jekyll, VitePress,
-    ...; plain Markdown by a root `docs/` folder) and judged by its own page, which lists each generator met. Code the
-    site's configuration is or names (its config file, `.vitepress/`, Sphinx extensions on its path, `html_js_files`,
-    `html_static_path`, and what those load at build time: theme imports, data loaders) is the site's, still asked
-    by its language, except `tests-run` and `coverage` (SKIP). Code its pages only display (`<<<` snippets) is
-    product, like `examples/`. Other code inside `docs/` is product; an app that serves the documentation (Next.js)
-    is product.
+  - **The documentation site,** automatically: identified by its configuration (Sphinx, MkDocs, Jekyll, VitePress, ...;
+    plain Markdown by a root `docs/` folder) and judged by its own page, which lists each generator met. Code the site's
+    configuration is or names (its config file, `.vitepress/`, Sphinx extensions on its path, `html_js_files`,
+    `html_static_path`, the sidebars and local plugins a Docusaurus configuration names, and what those load at build
+    time: theme imports, data loaders) is the site's: auxiliary, asked by its language what the table below gives it.
+    Code its pages only display (`<<<` snippets) is product, like `examples/`. A Sphinx conf.py or mkdocs.yml that does
+    not parse names none: the code it would load stays product, and "About the project" says why. Other code inside
+    `docs/` is product; an app that serves the documentation (Next.js) is product.
   - **Named auxiliary code:** anything else, only when the project names it in the repository file.
 
   Both automatic roles are identified by their tools, never guessed from folder names.
-- **Auxiliary code (tests and named) is asked only** `code-formatting`, `static-analysis`, `type-checking`,
-  `compiler-warnings`, `warnings-as-errors` and `security-scanning`. Not asked: tests, coverage, sanitizers,
-  fuzzing, mutation, hardening, platform matrix, dependency checks.
-- **Failsafe:** auxiliary code at 33% or more of a unit's code lines (tests and vendored code not counted) is all
-  product, named auxiliary code included.
+- **Auxiliary code (tests, the site's and named) is asked only** `code-formatting`, `static-analysis`,
+  `type-checking`, `compiler-warnings`, `warnings-as-errors`, `security-scanning` and `data-wellformed`
+  (`policy/score.toml` `[tiers.auxiliary]`). Not asked: tests, coverage, sanitizers, fuzzing, mutation, hardening,
+  platform matrix, dependency checks. Each role, by check:
+
+  | Checks | Product, examples included | Tests | The site's code | Named auxiliary | Test data, vendored |
+  | --- | --- | --- | --- | --- | --- |
+  | The seven above | full weight | half weight | half weight | half weight | not judged |
+  | `tests-run`, `coverage` | full weight | not asked | not asked, shown as SKIP | not asked | not judged |
+  | Every other check of a unit's code (sanitizers, dependency checks, ...) | full weight | not asked | not asked | not asked | not judged |
+  | Checks of the whole repository (`license`, `ci-present`, ...) | one answer for the repository | | | | |
+
+  The site's code shows these two as SKIP, so its page says what it saw there (2026-12-08); test code has no such
+  page. Examples are product unless named auxiliary, so they are asked tests. A unit of tests alone is not asked the
+  dependency checks.
+- **Failsafe:** auxiliary code (the site's, the repository file's, `--auxiliary`, outside `--primary`) together at
+  33% or more of its unit's code lines is product; auxiliary data at 33% or more of its unit's data files likewise. A
+  unit with no product code (data) is measured against the repository's. Code is every language, build files,
+  Dockerfiles and notebooks (their code cells); data, the other files `data-wellformed` parses, each one file.
+  Not counted: tests, vendored code, and what an outside generator or a package manager wrote (lock files). Build
+  files are never auxiliary by `--primary`. The report says what the failsafe made product (`policy/score.toml`
+  `[tiers.auxiliary]`).
 - **Test data** (deliberately bad code: fixtures, test inputs, rule examples) is not judged. Known layouts are
   recognised: `fixtures/`, `testdata/`, `corpus/`, ..., and known spellings of an established convention (Jest's
   `__fixtures__`; `__mocks__` is test code, judged as tests). Anything else fails until the project names it in the
@@ -208,36 +266,13 @@ Bars that are not flags:
   Code only an untargeted platform compiles (build tags, platform guards in build files) is missed unless a CI
   job builds or analyses it for that platform.
 - **Compiled in CI:** a product source file no CI build compiles fails `compiler-warnings` and
-  `warnings-as-errors`, named with why: no target lists it, or every target listing it is behind an option no CI
-  configure turns on, or in a CMake project of its own (an `examples/CMakeLists.txt` the root never adds) that no
-  CI job configures (#717). The slot keeps the share of the lines a build may compile. Headers and templates are
-  compiled where they are included. It is said only where the build files settle it: CMake alone may build the
-  language (`policy/compiled_sources.toml` names the build systems that compile no C or C++), no build file names
-  the file and no source includes it. A switch nothing settles, a job whose compiler is not known, a project CI
-  does not configure and a configure of a folder that is no CMake project as read hold nothing against a target.
-  - A target's source entry that names no file (a glob's variable, a variable nothing read sets, a generator
-    expression) may be any file: with one in the build, whether such a file is compiled is UNKNOWN, naming the
-    files and the targets (an error unless `--allow-unknown`); with no file to name, nothing is unknown. An entry
-    whose file name is literal (`${dep_SOURCE_DIR}/dep.cpp`) can only be a file of that name.
+  `warnings-as-errors`, named with why (#717). The slot keeps the share of the lines a build may compile. Which files a
+  build compiles is read from its build files ([reading.md](reading.md#what-a-build-compiles)).
 - **A setting counts where the build applies it:** a practice setting (warnings, pedantic, warnings as errors,
   hardening, sanitizers and like compiler or lint settings) counts for the code it reaches through the build's own
-  scoping; a unit is covered when every target compiling its code there gets it.
-  - CMake: a directory's settings (`add_compile_options`, `CMAKE_<LANG>_FLAGS`, `add_definitions`, `link_libraries`)
-    reach the targets defined at or below it afterwards; `target_compile_options` PRIVATE that target; PUBLIC and
-    INTERFACE travel along `target_link_libraries` (one hop over a PRIVATE link, onward over PUBLIC or INTERFACE);
-    aliases resolve; conditions are kept. A target belongs where its sources are, or with sources not read, to the
-    files below its directory. One whose sources are all read and none a file of the project's own (a fetched
-    dependency's, the build directory's, vendored code) compiles none of it: a setting need not reach it. Only
-    targets the build files define count (not a function nothing calls).
-  - Meson: `add_project_arguments` the whole project, a target's `c_args`/`cpp_args` that target,
-    `declare_dependency(compile_args:)` the targets using it through `dependencies:`.
-  - Cargo: `[lints]` its own package, `[workspace.lints]` only members with `lints.workspace = true`, Cargo
-    configuration (`.cargo/config`) everything below. MSBuild: `Directory.Build.props` the projects below, a project
-    file itself.
-  - Bazel: `.bazelrc` everything. Other ecosystems keep code reach (above).
-  - Known limits: code no read target compiles keeps every setting of its build, unless the rule above names it;
-    Bazel `copts`, Autotools and Make flags count build-wide; a `.props` file a project imports is not read; a
-    CMake function past its call limit sets nothing for the later targets.
+  scoping: the lines of a file a target compiles without it are absent, the rest keep its causes (#938), and the
+  result names those targets (#727); a build-run analyzer set on some targets reaches only their files. Each build
+  system's scoping is in [reading.md](reading.md#where-a-build-applies-a-setting).
 - **Declarations** (`.d.ts`, `.pyi`) hold nothing that executes: `coverage` and `sanitizers` SKIP them, naming
   their files and lines. Type tests (tsd, `lab -Y`, Vitest typecheck, `*.test-d.ts`, mypy `stubtest`) count as
   their tests: `tests-run` asks a unit and language holding only declarations for them; beside tested code they
@@ -272,16 +307,27 @@ Bars that are not flags:
   credit, and its unknowns hide nothing.
 - **After merge only is WARN:** a schedule; a push limited to named branches (the default or release branches, or
   any written without a pattern: `[master, develop, clang-format]`, #765); a tag-only run.
-- **By hand only is FAIL:** `workflow_dispatch` only; pre-commit's `manual` stage.
+- **By hand only is FAIL:** `workflow_dispatch` only; pre-commit's `manual` stage; without CI, the local checks
+  (`make check`, pre-commit's hooks, ...), which are read as the pipeline but run only by hand.
 - A schedule counts fully for `fuzz-testing`, `mutation-testing`, `dependency-audit`, `link-check`.
 - A trigger expression that can't be settled: only "before merge" is UNKNOWN.
 - A job skipped when a change-detection job of the same workflow finds only files it never reads runs before merge
   for every change it could affect (#542).
 - A background command can fail CI only when its `$!` is recorded and later named by a `wait` whose status is
   checked (`if ! wait "$pid"`, `wait "$pid" ||`, or under `set -e`; go-github's per-module loops).
-- A job that builds nothing is no platform the project is built on (`platform-matrix`, `ci-build-types`): it only
-  uses actions that run none of the project, formats code, lints the CI configuration (#745), or handles files and
-  publishes what another job built (`find`, `cp`, `gh release`; `policy/inert_commands.toml`).
+- Without `set -e`, a command can fail CI only when nothing runs after it: the script's last command, or the last
+  of an `if` or `case` branch whose compound commands end the script (#775).
+- A job is a platform the project is built on (`platform-matrix`, `ci-build-types`) only when it builds, compiles or
+  tests: a build or compiler (`builds` in `policy/inert_commands.toml`), a tool's test run, or an action that may
+  build. One that runs what is not read (a project script no command is read from, such as a Python one) may build. Any
+  other job builds nothing, whatever else it runs: formatting, analysis, linting, publishing (#773).
+- A cmake configure naming a preset (`--preset debug`) and no `-DCMAKE_BUILD_TYPE` builds the type the preset sets,
+  read from the project's CMakePresets.json; a preset it does not define (`conan-release`, which Conan writes) is
+  UNKNOWN (#767).
+- An Emscripten build (`emcc`, `em++`, `emcmake`, the emsdk action) is its own compiler and platform, `emscripten`,
+  judged like any other combination; CMake's `Clang` and code under `if(EMSCRIPTEN)` apply to it (#725).
+- A compiler a job names for Fortran alone (gfortran, ifx and ifort, flang) is its Fortran compiler only: C and
+  C++ there are built with the compilers it names for them, else the runner's default (#777).
 
 ## 6. Outside the repository
 
@@ -316,12 +362,13 @@ behaviour can't be known, given commands as inputs):
   a computed one is unknown. `--fetch` fetches what
   CI names into a cache (pinned refs once; tags and branches again each `--fetch`); judging reads only the cache.
 - Without the cache: each check that part could decide is UNKNOWN, naming it and saying `--fetch` reads it. It can
-  only add gates, so it hides only a check that would otherwise be FAIL or WARN, never a PASS. It hides only in the
-  languages its job is known to build (rule 14), all of them if none is known; `with:` inputs naming a command, tool
+  only add gates (rule 2 of UNKNOWN, section 1). It hides only in the
+  languages its job is known to build (section 6), all of them if none is known; `with:` inputs naming a command, tool
   or path narrow that to the languages they show.
 - The ground truth is labelled from the same cache.
 - Private ones stay UNKNOWN, saying why: no override, no tokens, no project-written claims.
-- `ci-present` passes if CI runs on push or pull request. `dependency-updates` is still judged.
+- `ci-present` passes if CI runs before merge (on push or pull request), as for gates: only after merge warns, only
+  by hand fails (#917). `dependency-updates` is still judged.
 
 **Outside configuration** (a parent POM, a Renovate preset from another repository, an ESLint shareable config,
 `tsconfig` `extends` from a package, a Gradle convention plugin): treated as outside workflows, fetched by `--fetch`
@@ -352,8 +399,10 @@ narrow nothing.
 
 ## 7. Suppressions
 
-- Rules switched off inline, or for some paths in configuration: a suppression, judged below.
-- A path excluded from the tool entirely: missed code, FAIL (reach, section 4).
+- Rules switched off inline, or for some paths in configuration: a suppression, judged below. A marker inside a
+  string literal switches nothing off (#969).
+- A path excluded from the tool entirely, or with every rule switched off for it in configuration (ruff `ALL`,
+  `-*` in a subfolder's `.clang-tidy`): missed code, FAIL (reach, section 4), whatever the reason.
 - A rule switched off everywhere: the project's own bar, priced in the tool's strength.
 - Unsafe Rust (`unsafe` block, fn, impl, trait) switches off the compiler's safety checks: a suppression, so each
   use needs a reason, a `// SAFETY:` comment (or `clippy::undocumented_unsafe_blocks` denied before merge). An
@@ -369,8 +418,8 @@ A suppression is an allowed exception only when it:
 1. **says what it switches off.** A tool with rules names them (`E501`, `no-console`); naming none is a breach
    where the syntax can name one (`# type: ignore[code]`). Where it can't (`@ts-expect-error`, `@ts-ignore`), the
    reason alone allows it. A formatter covers a marked region (`off`...`on`) or one statement or item (`fmt: skip`,
-   `prettier-ignore`, `#[rustfmt::skip]`) and needs no reason; an `off` never turned back on is file-wide, allowed
-   only with a reason.
+   `prettier-ignore`, `#[rustfmt::skip]`) and needs no reason; an `off` never turned back on (`fmt: off`,
+   `clang-format off`), or Rust's `#![rustfmt::skip]`, is file-wide, allowed only with a reason.
 2. **gives a reason:** non-empty text beyond the markers, in the tool's own syntax (ESLint `-- reason`,
    Rust `reason = "..."`) or a comment on the same line or the line above (doc comments too), in every language. The
    line above counts only as a comment of the file's own language (`policy/comments.toml`): `#pragma GCC diagnostic
@@ -379,14 +428,19 @@ A suppression is an allowed exception only when it:
    attributes; Java annotations): the comment above the run gives the reason of each suppression in it. Any other
    line ends the run: a blank one, `#include`, `#define`, `#endif`, code. For configuration (ruff
    `per-file-ignores`, ESLint `overrides`, a `.clang-tidy` in a subfolder): a comment beside the entry. A file format
-   with no comments (JSON) is judged on rule 1 alone.
+   with no comments (JSON) is judged on rule 1 alone. clang-tidy's `-checks=` and `--config=` on a CI command line
+   count as a `.clang-tidy`'s settings, for the whole project as a compiler's `-Wno-…` does; `-checks=` is added to
+   the checks of the settings that apply, and a `.clang-tidy` counts for function length only where some run takes
+   its settings from it. `--config-file=` reads the file it names in place of a `.clang-tidy` (#792).
 
 Anything else is a breach of the silenced tool's check (clippy, `noqa`, `NOLINT`, `eslint-disable`:
 `static-analysis`; a rustc lint, `#pragma warning`: `compiler-warnings`; `@ts-ignore`, `type: ignore`:
 `type-checking`; a formatter marker: `code-formatting`). The check FAILs for that unit, naming file and line (for
-configuration: the entry, for the files it covers). The score keeps the share of files without one. Allowed
-suppressions still weaken the tool's strength. The report lists every suppression with its reason and groups identical
-reasons, so filler is visible; it does not judge a reason's quality.
+configuration: the entry, for the files it covers). Its file's lines fill nothing; the rest keep what they fill. A
+FAIL keeps the share of lines where every requirement holds at once: reached, compiled, no breaching suppression in
+the file. Allowed suppressions weaken the tool's strength; a breaching one does not, so each counts once. The report
+lists every suppression with its reason and groups identical reasons, so filler is visible; it does not judge a
+reason's quality.
 
 A rule `policy/test_idioms.toml` lists as wrong for test code (`assert` in pytest, fixture passwords, chai's
 expressions, `unwrap` in Rust tests) switched off only for test paths is no suppression: no reason needed, no strength
@@ -399,8 +453,13 @@ lost (#558). Switched off for product code, it is one like any other.
 - Every test file the unit owns, or that another unit's tests are known to lend it, is selected by a run before
   merge. One no run selects is FAIL, naming it. A unit with product code and no tests, own or lent, is FAIL, however
   small (a facade); its message points to `[auxiliary]` in the repository file for examples and demos.
+- A test registered in a build file (`add_test`, Meson's `test()`) is a test wherever the file is, `examples/`
+  included (#718).
 - Selection is read literally: whole-suite commands (`pytest`, `go test ./...`, `cargo test`, `ctest`) select all;
   paths, packages and `-p` narrow it; selection not read (`-k` expressions, variables) is UNKNOWN for that unit.
+- The `test` target of a build tree the job configures with CMake (`make test`, `ninja -C build test`,
+  `cmake --build build --target test`) runs CTest, whichever generator builds it; `ninja test` elsewhere is Meson's
+  (#798).
 - Whether the code is exercised is `coverage`'s question, for tests and fuzzers alike.
 - **Code the host's build compiles** (C or C++ in a Python extension, an R package's `src/`, cgo) passes
   `tests-run` when the host's tests run: they load and exercise it. The message says so. `coverage` and
@@ -429,8 +488,8 @@ lost (#558). Switched off for product code, it is one like any other.
   forms: `set -euo pipefail` (bash, zsh), `set -eu` (sh), `Set-StrictMode -Version Latest` and
   `$ErrorActionPreference = 'Stop'` (PowerShell). Shebang flags count.
 - Judged per script by the core rule (section 2): bash or zsh with only `set -eu` is WARN, as is PowerShell with
-  `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`. A unit is the worst of its scripts. A later `set +e` or
-  `set +u` undoes it. `trap ... ERR` doesn't replace `set -e`.
+  `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`. A unit is the worst of its scripts; each script fills
+  as one item of its own cause. A later `set +e` or `set +u` undoes it. `trap ... ERR` doesn't replace `set -e`.
 - `static-analysis`: shellcheck runs. `warnings-as-errors`: shellcheck fails on any finding.
 - zsh: not asked `static-analysis` or `warnings-as-errors` (shellcheck doesn't support it). zunit tests are asked;
   `code-formatting` is asked (shfmt supports zsh).
@@ -455,9 +514,10 @@ lost (#558). Switched off for product code, it is one like any other.
   does not matter. A toolchain that can't run a sanitizer (MSVC: no UBSan or TSan; MinGW; AVR, bare-metal) is never
   asked for it, and a note says so.
 - **Platform-only code** (sources the build files add under a platform condition): a sanitizer its toolchain supports
-  but no run reaches is missed (reach FAIL); reached, the rest is asked only where its toolchain supports it (WARN if
-  supported and not run); no sanitizer on its toolchain: SKIP for that code, saying so. `#ifdef` blocks in shared
-  files are judged with the shared code.
+  but no run reaches is missed (reach FAIL, its lines alone); reached, the rest is asked only where its toolchain
+  supports it (WARN if supported and not run); no sanitizer on its toolchain: SKIP for that code, saying so. Code only
+  another platform (FreeBSD, bare metal) builds, which no CI job runs on, is UNKNOWN: its toolchain is not known.
+  `#ifdef` blocks in shared files are judged with the shared code.
 - **`ci-build-types`:** core: every OS/compiler combination builds Debug and Release. Rest: each sanitizer that runs,
   runs in an unoptimized and in an optimized build, somewhere: each finds bugs the other misses. Optimized is read
   from the optimization flags where the build sets them, else the build type (Release, RelWithDebInfo, MinSizeRel).
@@ -472,6 +532,8 @@ lost (#558). Switched off for product code, it is one like any other.
 ### Data files
 
 - `data-wellformed` tools to name: check-json/check-yaml/check-toml, yamllint, taplo check, xmllint.
+- A tool CI runs parses its own settings files on every run, a CI linter's included (zizmor's `.github/zizmor.yml`,
+  #944).
 - `schema-validation` applies to data files with a published schema: a filename table from SchemaStore's catalog in
   the policy files (`dependabot.yml`, `.pre-commit-config.yaml`, `CITATION.cff`, `codecov.yml`, `vcpkg.json`,
   `CMakePresets.json`, `package.json`, `tsconfig.json`, ...). CI validates them with `check-jsonschema
@@ -485,7 +547,8 @@ Judged like any other code (2026-12-14):
   nothing in CI is FAIL, as for JSON and YAML.
 - `static-analysis`: hadolint, `docker build --check`, checkov, `trivy config`, KICS, reaching every Dockerfile.
   `warnings-as-errors`: the linter fails on any finding (hadolint's default; `--failure-threshold error` or
-  `--no-fail` is weaker), as for shellcheck.
+  `--no-fail` is weaker), as for shellcheck. Any of the linters above counts: checkov and KICS fail on findings
+  unless told not to (`--soft-fail`, `--ignore-on-exit results`), `trivy config` only with `--exit-code 1` (#906).
 - Shell strict mode for `RUN`, which runs `/bin/sh -c`: the commands stop on the first failure (`set -e`, or one
   command or an `&&` chain), else FAIL. A pipe without `pipefail` is left to `static-analysis` (hadolint's DL4006),
   which must fail on any finding; a project linting with another tool is not asked it.
@@ -506,41 +569,6 @@ Judged like any other code (2026-12-14):
 - Formal verifiers (CBMC, Kani, Frama-C, ESBMC, Prusti, Verus, Creusot, gnatprove, Dafny, TLA+) run before merge
   are a `static-analysis` tool family, earning its extra credit, and a "You could also use" suggestion where the
   language has one. A proof never stands in for tests or coverage (#501).
-
-## 9. What the reader settles
-
-- A variable assigned a program lookup (`$(which X)`, `$(command -v X)`, `$(type -P X)`) stands for X. No other
-  command substitution is read.
-- A command in a command substitution (`echo "$($X -N)"`) takes the variables' values where it runs, as any other
-  command does (#800).
-- Shell tests `[ -n/-z "$X" ]`, `[[ ]]`, `test`, and `=`/`==`/`!=` against literals are evaluated when X is known
-  unset (a GitHub job never sets it) or holds a literal; only the branch they settle runs, its command
-  substitutions included (#776). Other tests leave either branch possible (lazygit's coverage branch).
-  `RUNNER_OS` holds the name of the OS the job's runner settles (`Linux`, `Windows`, `macOS`), in the step's script
-  and in the scripts it runs (#766).
-- A Make target with no rule that names a checked-in file (redis `make commands.def` via `.DEFAULT:`) is
-  regeneration: no unknown. `.DEFAULT:` recipes are not interpreted. (For now.)
-- make's `$(eval …)` in a recipe gives the shell nothing to run. What it assigns is state of the running make and is
-  not followed: a later reference keeps the value the makefile gives outside recipes (#743).
-- A command a GitHub job runs where another repository is checked out runs outside the project, as `cd /tmp && …`
-  does: the workspace root after `actions/checkout` with a `repository:` named in full that is not the project's
-  and no `path:`, else its `path:` folder. A repository an expression names may be the project's (#742).
-- A GitHub job whose every `actions/checkout` names another repository has none of the project's sources: it is no
-  platform the project is built on. A job that checks nothing out may test what another job built (#746).
-- A `tsc` run reads one project file: the one `-p` or `-b` names, else the nearest `tsconfig.json`. Its `files`,
-  `include` and `exclude` alone decide what the run reaches, each inherited through local `extends` where the file
-  does not set it (an empty list sets it), a later base before an earlier one. A base's patterns are relative to the
-  base; those under `${configDir}`, to the project file read. Other project files in the folder are not read (#755).
-- A run given its files by a listing (`git ls-files`, `find`; through `xargs`, `-exec` or `$(...)`) reaches what
-  the listing names. `git diff --name-only` lists some of the files under its paths (the words after `--`, else
-  those from the first that ends in `/`), and a `grep` lets through some of a listing: which files is UNKNOWN, and
-  no file outside the listing's paths is reached (#787).
-- A setting behind an environment guard (Ruby `if ENV["COVERAGE"]`) counts only where the command's environment meets
-  it, read like the shell tests above, with the variables each CI provider documents in every job (`CI=true`);
-  unsettled is UNKNOWN. Cargo's `[workspace.lints]` counts only in crates that set `lints.workspace = true` (#589).
-- A setting behind a CMake `option()` counts where a CI configure sets the option so, else by the option's default
-  (#588). Where it holds in no CI build the setting is absent, and the result names it, where it is and the
-  definition that would build it (`-DENABLE_ADDRESS_SANITIZER=ON`) (#772).
 
 ## Open questions
 
@@ -712,3 +740,70 @@ None.
   nothing (#728).
 - 2026-12-17: CodeQL counts for the languages its `init` step names, not for every language it can read: seasocks
   names `cpp, actions`, and its JavaScript and Python were said to be scanned (#733).
+- 2026-12-19: One model for status and score: each line's value is the product of its causes (when it runs, core
+  and rest, tool) times the tool's strength; the status is the worst line, the score the mean. The flat WARN credit
+  and the strength cliff go (#930). The rules above change as each part lands: #929-#939.
+- 2026-12-19: UNKNOWN replaces ERROR and ranks below FAIL: a defect the repository shows is FAIL whatever is unknown;
+  an unknown that could add a gate lifts an absence FAIL or a rest WARN; one that could weaken what was found lowers
+  PASS or WARN (#929).
+- 2026-12-19: Every WARN and FAIL cause is a row of one cause table; a tool below `covered` strength is turned down,
+  a WARN (#931).
+- 2026-12-19: A suppression counts once: breaching, its file's lines fill nothing; allowed, it lowers strength. A
+  FAIL keeps the lines where every requirement holds at once (#932).
+- 2026-12-19: Findings fill by their own items; status-badges becomes a note with no status (#933).
+- 2026-12-19: Auxiliary code's FAIL is a FAIL at half weight; a recorded tier selection limits the exit to product
+  code (#934).
+- 2026-12-19: In place is PASS or SKIP; `--strict` and `--require` judge by status; `--skip` and `--only` are
+  recorded like `--exclude` (#935).
+- 2026-12-19: Five general rules settle the open questions; each section's cases are instances (#917 and 22 more):
+  - a run whose exit status cannot fail the job is on the can't-fail rung (`|| true`, `wait … || true`, valgrind or
+    cppcheck without `--error-exitcode`);
+  - a condition (CMake `option()`, Automake `if`, preset, environment guard, shell test) counts by what CI sets, else
+    its default; neither read, the unknown rule decides;
+  - the project's code is wherever the job checks the change out (a `git fetch` or `git checkout` of it included) or
+    builds it, not a fixed path;
+  - a job, run or tool counts by what it is known to do: a job is a platform when it builds or tests, a run reaches
+    the paths it names, anything not read falls to the unknown rule;
+  - a result names each item once, with every language it concerns, and names its language whenever the project has
+    more than one.
+- 2026-12-19: A suppression counts once (#932, #875): one that breaches zeroes its file's lines and costs no
+  strength; allowed ones weaken the tool as before. A FAIL keeps the lines where every requirement holds at once.
+- 2026-12-20: Causes come from one table (`policy/causes.toml`). Without CI, the local checks run by hand: their
+  gates FAIL on the by-hand rung; the entry level, where failures warned (upstream #384), is dropped (#931).
+- 2026-12-20: Every check is scored `full` or `penalty` (`[scored]`, #933). A penalty check that finds defects fills
+  the share of its items without one, not 0. Badges are no gate: shown in "About the project", not a check.
+- 2026-12-20: The tool-reach checks emit their real line histogram (#937): each file takes the causes of the
+  strongest tool reaching it, so code a core-only run reaches only after merge is worth 0.25, not 0.5, and the
+  losses book after-merge and absent lines apart.
+- 2026-12-21: A setting the build applies to some targets counts for their files; the lines of a file a target
+  compiles without it are absent (#938), where before the unit failed whole.
+- 2026-12-21: The content checks (strict mode, data-wellformed, schema-validation, dependency-updates) give each
+  script, file or manifest its own cause, each one item (#939): a core-only script beside a failing one fills as
+  core-only, not whole.
+- 2026-12-25: Section 3 gains a table of each role by check (#718), as settled on 2026-12-19: auxiliary code (tests,
+  the site's, named) is asked the seven checks of `[tiers.auxiliary]`, `data-wellformed` included, at half weight;
+  examples are product; an `add_test` registers a test, `examples/` included. No decision is reversed: the site
+  bullet, which asked the site's code every check, now matches "the documentation site stays an automatic reduced
+  tier" (2026-12-08). #714 brings the code to it.
+- 2026-12-25: The failsafe measures code in lines and data in files, each against its own kind, named code together;
+  a unit with none of the product's is measured against the repository's. Build files and notebooks' code cells are
+  code; lock files, like generated code, are not counted. The report names each unit it makes product (#714).
+- 2026-12-27: decent_ci's files are read (#779; the user's decision of this date, replacing 2026-12-19's): each
+  `compilers` entry is a job on the OS its file's name gives (the shared file's on each OS whose file adds none, on an
+  OS not known when no OS file is there, with that OS file's settings over its own), running what decent_ci's code
+  runs for it, each line in its own `sh -c` (CMake configure, build and CTest; lcov with `coverage_warn_limit`;
+  cppcheck; a `custom_check`'s commands). Its tests pass with failures down to `test_warn_limit` (default 90%; a
+  value not a number is not read, so they are unknown), so they count but warn; cppcheck and custom checks fail only
+  on findings of type error.
+- 2026-12-27: `ci-present` reads when CI runs, as section 5 does for gates: CI whose every step runs only after merge
+  warns, only by hand fails (#917). A workflow run only on comments, issues or pull request activity that changes no
+  code runs by hand; a step that cannot fail keeps its reason and still runs when its workflow does.
+  What is not read there hides no gate, but may hide a step: a placeholder with one is unknown (#973).
+- 2026-12-27: Cargo configuration in a `.cargo` folder below the root counts for the packages below that folder
+  when CI compiles with cargo there or below (#968), as Cargo reads it from where it runs and above; the root's
+  counts for every run. The practices are judged by what reaches each package, not run by run, so this is a known
+  limit: with `cd one && cargo check` and a root `cargo build`, the root build counts `one/.cargo/` though it never
+  reads it.
+- 2026-12-27: A Codecov or Coveralls badge with no upload to its service in CI shows nothing of the project, and
+  "About the project" says so, as for a CI badge with no configuration (#723). Services that read the repository
+  (SonarCloud, Codacy, Scorecard, ...) need no upload. Badges stay unscored (#933).

@@ -112,7 +112,7 @@
           "push"
         ],
         "forks": true,
-        "jobs": 16,
+        "jobs": 13,
         "oses": [
           "linux",
           "macos",
@@ -121,31 +121,20 @@
       },
       "group": "CI",
       "subject": "the CI",
-      "text": "runs on pull_request, push; pull requests from forks run it; 16 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
+      "text": "runs on pull_request, push; pull requests from forks run it; 13 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
     },
     {
       "data": {
-        "how": "typos (or codespell)"
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": [
+          "Codecov"
+        ]
       },
-      "group": "You could also use",
-      "subject": "spelling in code and comments",
-      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
-    },
-    {
-      "data": {
-        "how": "reuse lint"
-      },
-      "group": "You could also use",
-      "subject": "licence and copyright headers",
-      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
-    },
-    {
-      "data": {
-        "how": "gitlint (or commitlint)"
-      },
-      "group": "You could also use",
-      "subject": "commit message lint",
-      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions; quality: Codecov"
     }
   ],
   "answers": {
@@ -244,7 +233,9 @@
           {
             "answer": "yes",
             "committed": [],
+            "inside": 0,
             "language": "Rust",
+            "tracked": 19,
             "unit": "."
           }
         ]
@@ -266,6 +257,32 @@
     ],
     "compiler-warnings": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "an allow-by-default lint group": [
+                    "fuzz/Cargo.toml"
+                  ],
+                  "rustc's default warnings": [
+                    "fuzz/Cargo.toml"
+                  ]
+                },
+                "missing": []
+              }
+            ],
+            "language": "Rust",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "compiler-warnings",
+            "unit": "fuzz",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -275,13 +292,10 @@
               {
                 "compiler": null,
                 "found": {
-                  "-D warnings": [
-                    "CI (.github/workflows/ci.yml)"
+                  "an allow-by-default lint group": [
+                    "Cargo.toml"
                   ],
-                  "cargo clippy": [
-                    "CI (.github/workflows/ci.yml)"
-                  ],
-                  "clippy::pedantic": [
+                  "rustc's default warnings": [
                     "Cargo.toml"
                   ]
                 },
@@ -299,13 +313,10 @@
               {
                 "compiler": null,
                 "found": {
-                  "-D warnings": [
-                    "CI (.github/workflows/ci.yml)"
+                  "an allow-by-default lint group": [
+                    "fuzz/Cargo.toml"
                   ],
-                  "cargo clippy": [
-                    "CI (.github/workflows/ci.yml)"
-                  ],
-                  "clippy::pedantic": [
+                  "rustc's default warnings": [
                     "fuzz/Cargo.toml"
                   ]
                 },
@@ -322,6 +333,45 @@
     ],
     "copy-paste-detection": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Rust",
+            "level": "detected",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": "fuzz",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -398,6 +448,103 @@
     ],
     "coverage": [
       {
+        "apart": [
+          {
+            "branch": {
+              "answer": "yes",
+              "gated": [
+                "cargo-llvm-cov"
+              ],
+              "gates": {},
+              "known": [
+                "cargo llvm-cov --branch",
+                "cargo tarpaulin --branch",
+                "grcov --branch"
+              ],
+              "reported": [
+                "cargo-llvm-cov"
+              ],
+              "rung": "gated",
+              "tools": [
+                "cargo-llvm-cov"
+              ]
+            },
+            "language": "Rust",
+            "line": {
+              "answer": "yes",
+              "gated": [
+                "cargo-llvm-cov"
+              ],
+              "gates": {
+                "cargo-llvm-cov": "cargo llvm-cov --fail-under-lines",
+                "cargo-tarpaulin": "cargo tarpaulin --fail-under"
+              },
+              "known": [
+                "cargo llvm-cov",
+                "cargo tarpaulin",
+                "grcov"
+              ],
+              "reported": [
+                "cargo-llvm-cov"
+              ],
+              "rung": "gated",
+              "tools": [
+                "cargo-llvm-cov"
+              ]
+            },
+            "named": [
+              "only in test code"
+            ],
+            "path": {
+              "answer": "yes",
+              "gated": [
+                "cargo-llvm-cov"
+              ],
+              "gates": {},
+              "known": [
+                "cargo llvm-cov --mcdc",
+                "RUSTFLAGS=-Zcoverage-options=mcdc"
+              ],
+              "reported": [
+                "cargo-llvm-cov"
+              ],
+              "rung": "gated",
+              "tools": [
+                "cargo-llvm-cov"
+              ]
+            },
+            "region": {
+              "answer": "yes",
+              "gated": [
+                "cargo-llvm-cov"
+              ],
+              "gates": {
+                "cargo-llvm-cov": "cargo llvm-cov --fail-under-regions"
+              },
+              "known": [
+                "cargo llvm-cov"
+              ],
+              "reported": [
+                "cargo-llvm-cov"
+              ],
+              "rung": "gated",
+              "tools": [
+                "cargo-llvm-cov"
+              ]
+            },
+            "statement": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "unit": "fuzz",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -428,7 +575,8 @@
                 "cargo-llvm-cov"
               ],
               "gates": {
-                "cargo-llvm-cov": "cargo llvm-cov --fail-under-lines"
+                "cargo-llvm-cov": "cargo llvm-cov --fail-under-lines",
+                "cargo-tarpaulin": "cargo tarpaulin --fail-under"
               },
               "known": [
                 "cargo llvm-cov",
@@ -519,7 +667,8 @@
                 "cargo-llvm-cov"
               ],
               "gates": {
-                "cargo-llvm-cov": "cargo llvm-cov --fail-under-lines"
+                "cargo-llvm-cov": "cargo llvm-cov --fail-under-lines",
+                "cargo-tarpaulin": "cargo tarpaulin --fail-under"
               },
               "known": [
                 "cargo llvm-cov",
@@ -588,6 +737,80 @@
     ],
     "dependency-audit": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "GitLab Dependency Scanning": {
+                "can": {
+                  "runs": "GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "cargo audit": {
+                "can": {
+                  "runs": "cargo audit"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "cargo deny": {
+                "can": {
+                  "runs": "cargo deny check advisories"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "dependency review": {
+                "can": {
+                  "runs": "actions/dependency-review-action"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "osv-scanner": {
+                "can": {
+                  "runs": "osv-scanner"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "snyk": {
+                "can": {
+                  "runs": "snyk test"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "trivy": {
+                "can": {
+                  "runs": "trivy fs"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Rust",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "cargo audit": {
+                "levels": [
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": "fuzz",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -838,6 +1061,39 @@
     ],
     "formatting": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "rustfmt": {
+                "can": {
+                  "apply": "cargo fmt",
+                  "check": "cargo fmt --check"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Rust",
+            "level": "check",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "rustfmt": {
+                "levels": [
+                  "check"
+                ],
+                "read": []
+              }
+            },
+            "unit": "fuzz",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -902,6 +1158,39 @@
     ],
     "function-limits": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "lizard": {
+                "can": {
+                  "limits": "lizard --length 30"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Rust",
+            "level": "limits",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "lizard": {
+                "levels": [
+                  "limits",
+                  "measures"
+                ],
+                "read": []
+              }
+            },
+            "unit": "fuzz",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -1064,6 +1353,29 @@
     ],
     "hardening": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "release overflow-checks": [
+                    "Cargo.toml"
+                  ]
+                },
+                "missing": []
+              }
+            ],
+            "language": "Rust",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "hardening",
+            "unit": "fuzz",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -1127,6 +1439,23 @@
     ],
     "link-check": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Rust",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": "fuzz",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -1159,6 +1488,23 @@
     ],
     "migration-safety": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Rust",
+            "level": "linted",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": "fuzz",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -1191,6 +1537,40 @@
     ],
     "mutation-testing": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "cargo-mutants": {
+                "can": {
+                  "incremental": "cargo mutants --in-diff <changes.diff>",
+                  "runs": "cargo mutants"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Rust",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "cargo-mutants": {
+                "levels": [
+                  "incremental",
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": "fuzz",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -1345,6 +1725,33 @@
     ],
     "sanitizers": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "-Zsanitizer": [
+                    "CI (.github/workflows/ci.yml)"
+                  ],
+                  "cargo miri test": [
+                    "CI (.github/workflows/ci.yml)"
+                  ]
+                },
+                "missing": []
+              }
+            ],
+            "language": "Rust",
+            "named": [
+              "only in test code"
+            ],
+            "platform_code": [],
+            "practice": "sanitizers",
+            "unit": "fuzz",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -1356,14 +1763,16 @@
                 "found": {
                   "-Zsanitizer": [
                     "CI (.github/workflows/ci.yml)"
+                  ],
+                  "cargo miri test": [
+                    "CI (.github/workflows/ci.yml)"
                   ]
                 },
-                "missing": [
-                  "cargo miri test"
-                ]
+                "missing": []
               }
             ],
             "language": "Rust",
+            "platform_code": [],
             "practice": "sanitizers",
             "unit": ".",
             "unknowns": []
@@ -1376,14 +1785,16 @@
                 "found": {
                   "-Zsanitizer": [
                     "CI (.github/workflows/ci.yml)"
+                  ],
+                  "cargo miri test": [
+                    "CI (.github/workflows/ci.yml)"
                   ]
                 },
-                "missing": [
-                  "cargo miri test"
-                ]
+                "missing": []
               }
             ],
             "language": "Rust",
+            "platform_code": [],
             "practice": "sanitizers",
             "unit": "fuzz",
             "unknowns": []
@@ -1393,6 +1804,23 @@
     ],
     "schema-compatibility": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Rust",
+            "level": "breaking",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": "fuzz",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -1426,6 +1854,23 @@
     "schema-declared": [],
     "schema-examples": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Rust",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": "fuzz",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -1458,6 +1903,23 @@
     ],
     "schema-validation": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Rust",
+            "level": "validates",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": "fuzz",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -1507,6 +1969,70 @@
     ],
     "security-scanning": [
       {
+        "apart": [
+          {
+            "advisory": {
+              "CodeQL": "it fails only GitHub's code-scanning check, on new alerts above the threshold the repository's settings choose"
+            },
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "CodeQL": {
+                "can": {
+                  "scans": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "DevSkim": {
+                "can": {
+                  "scans": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "GitLab SAST": {
+                "can": {
+                  "scans": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "semgrep": {
+                "can": {
+                  "scans": "semgrep ci"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "unsafe_code forbidden": {
+                "can": {
+                  "scans": "unsafe_code = \"forbid\" in [lints.rust]"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Rust",
+            "level": "scans",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "unsafe_code forbidden": {
+                "levels": [
+                  "scans"
+                ],
+                "read": [
+                  "Cargo.toml"
+                ]
+              }
+            },
+            "unit": "fuzz",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -1633,6 +2159,42 @@
     ],
     "static-analysis": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "clippy": [
+                "fuzz/Cargo.toml"
+              ]
+            },
+            "known": {
+              "clippy": {
+                "can": {
+                  "checks": "cargo clippy"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Rust",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "clippy": {
+                "levels": [
+                  "checks"
+                ],
+                "read": []
+              }
+            },
+            "unit": "fuzz",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -1703,6 +2265,38 @@
     ],
     "tests": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "cargo test": {
+                "can": {
+                  "runs": "cargo test"
+                },
+                "needs_definition": true,
+                "required": false
+              }
+            },
+            "language": "Rust",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "cargo test": {
+                "levels": [
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": "fuzz",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -1776,6 +2370,23 @@
     ],
     "type-checking": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Rust",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": "fuzz",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -1826,6 +2437,31 @@
     ],
     "warnings-as-errors": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "-D warnings": [
+                    "CI (.github/workflows/ci.yml)"
+                  ]
+                },
+                "missing": [
+                  "-D clippy::all"
+                ]
+              }
+            ],
+            "language": "Rust",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "warnings-as-errors",
+            "unit": "fuzz",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Rust",
         "units": [
@@ -1839,7 +2475,9 @@
                     "CI (.github/workflows/ci.yml)"
                   ]
                 },
-                "missing": []
+                "missing": [
+                  "-D clippy::all"
+                ]
               }
             ],
             "language": "Rust",
@@ -1857,7 +2495,9 @@
                     "CI (.github/workflows/ci.yml)"
                   ]
                 },
-                "missing": []
+                "missing": [
+                  "-D clippy::all"
+                ]
               }
             ],
             "language": "Rust",
@@ -1907,9 +2547,7 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -1930,6 +2568,120 @@
       }
     ]
   },
+  "notes": [
+    {
+      "check": "compile-commands",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Rust",
+      "unit": null
+    },
+    {
+      "check": "compiler-extensions",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Rust",
+      "unit": null
+    },
+    {
+      "check": "file-soundness",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "the project holds no binary or asset files (images, PDFs, fonts, media, archives)",
+      "unit": null
+    },
+    {
+      "check": "link-check",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Rust",
+      "unit": null
+    },
+    {
+      "check": "migration-safety",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Rust",
+      "unit": null
+    },
+    {
+      "check": "out-of-source-build",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Rust",
+      "unit": null
+    },
+    {
+      "check": "schema-compatibility",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Rust",
+      "unit": null
+    },
+    {
+      "check": "schema-declared",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Rust",
+      "unit": null
+    },
+    {
+      "check": "schema-examples",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Rust",
+      "unit": null
+    },
+    {
+      "check": "top-level-guard",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Rust",
+      "unit": null
+    },
+    {
+      "check": "type-checking",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Rust",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (spelling in code and comments): typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (licence and copyright headers): reuse lint: every file says its licence and copyright, so reusing a file keeps its terms",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (commit message lint): gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on",
+      "unit": null
+    }
+  ],
   "results": {
     "action-pinning": {
       "details": [],
@@ -1984,7 +2736,7 @@
     },
     "compiler-warnings": {
       "details": [],
-      "message": "strict Rust lint settings are enabled: cargo clippy -D warnings clippy::pedantic",
+      "message": "strict Rust warning settings are enabled: rustc's default warnings, an allow-by-default lint group",
       "status": "PASS"
     },
     "copy-paste-detection": {
@@ -1999,7 +2751,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "TOML in the root: 1 TOML file parses, and CI reads it with cargo; TOML in fuzz: 1 TOML file parses, and CI reads it with cargo; YAML in the root: 7 YAML files parse, and CI checks them with check-jsonschema",
+      "message": "TOML in the root and TOML in fuzz (tests only): 1 TOML file parses, and CI reads it with cargo; YAML in the root: 7 YAML files parse, and CI reads them with GitHub Actions, check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -2014,8 +2766,7 @@
     },
     "dependency-updates": {
       "details": [
-        "packages: .github/dependabot.yml",
-        "GitHub Actions: .github/dependabot.yml"
+        "GitHub Actions and packages: .github/dependabot.yml"
       ],
       "message": "packages: the dependencies are updated by Dependabot (cargo); GitHub Actions: the references are updated by Dependabot (github-actions)",
       "status": "PASS"
@@ -2100,7 +2851,7 @@
     },
     "sanitizers": {
       "details": [],
-      "message": "sanitizers run in CI: -Zsanitizer",
+      "message": "sanitizers run in CI: cargo miri test, -Zsanitizer",
       "status": "PASS"
     },
     "schema-compatibility": {
@@ -2140,12 +2891,7 @@
     },
     "static-analysis": {
       "details": [],
-      "message": "the root: clippy (Cargo.toml) runs; fuzz: clippy (fuzz/Cargo.toml) runs",
-      "status": "PASS"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
+      "message": "the root: clippy (Cargo.toml) runs; fuzz (tests only): clippy (fuzz/Cargo.toml) runs",
       "status": "PASS"
     },
     "tests-run": {

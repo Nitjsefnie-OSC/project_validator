@@ -16,7 +16,7 @@ from project_validator.addresses import CHECKS_PAGE, check_id, checks_url, place
 from project_validator.analysis import Git, file_url
 from project_validator.core import Detail, Placed, Status
 from project_validator.ecosystems import applies_to
-from project_validator.facts.auxiliary import auxiliary_label
+from project_validator.facts.auxiliary import place_name
 from project_validator.losses import Lost, in_points
 from project_validator.runner import Report
 from project_validator.score import Score, floor_percent
@@ -28,11 +28,13 @@ MARKS: Mapping[Status, str] = {
     Status.PASS: "✅",
     Status.WARN: "⚠️",
     Status.FAIL: "❌",
-    Status.ERROR: "❔",
+    Status.UNKNOWN: "❔",
     Status.SKIP: "⏭️",
 }
 
-_Column = tuple[str, str]  # (unit, ecosystem); a unit of "" is the whole project
+# (unit, ecosystem, auxiliary); a unit of "" is the whole project. A unit's auxiliary code, its tests beside the
+# product say, is a column beside the product's (#714).
+_Column = tuple[str, str, bool]
 NONE = "—"  # a cell where the check does not apply
 MOST_COLUMNS = 8  # a grid wider than this is a table per unit
 MOST_CHARACTERS = 60_000  # past this, the results are summed up: GitHub takes 65,536 in a comment
@@ -87,23 +89,26 @@ def _detail(detail: str, git: Git) -> str:
 
 def _columns(rows: Sequence[Report]) -> list[_Column]:
     places = [place for row in rows for place in row.result.places]
-    units = {(place.unit, place.ecosystem) for place in places if place.unit}
-    whole = {("", place.ecosystem) for place in places} - {("", ecosystem) for _, ecosystem in units}
-    return sorted(units | whole, key=lambda column: (column[0] not in ("", "."), column[0], column[1]))
+    units = {_column_of(place) for place in places if place.unit}
+    whole = {("", place.ecosystem, False) for place in places} - {("", ecosystem, False) for _, ecosystem, _ in units}
+    return sorted(units | whole, key=lambda column: (column[0] not in ("", "."), *column))
+
+
+def _column_of(place: Placed) -> _Column:
+    return place.unit, place.ecosystem, bool(place.auxiliary)
 
 
 def _auxiliary(rows: Sequence[Report]) -> dict[_Column, tuple[str, ...]]:
     """Why each column's code is auxiliary, from any check that judged it so, for the heading to say once."""
     found: dict[_Column, dict[str, None]] = {}
     for place in (place for row in rows for place in row.result.places if place.auxiliary):
-        found.setdefault((place.unit, place.ecosystem), {}).update(dict.fromkeys(place.auxiliary))
+        found.setdefault(_column_of(place), {}).update(dict.fromkeys(place.auxiliary))
     return {column: tuple(names) for column, names in found.items()}
 
 
 def _heading(column: _Column, single_unit: bool, auxiliary: tuple[str, ...] = ()) -> str:
-    unit, ecosystem = column
-    name = ecosystem if single_unit or not unit else f"{ecosystem} in {folder(unit, slash=False)}"
-    return _md(f"{name} ({auxiliary_label(auxiliary)})" if auxiliary else name)
+    unit, ecosystem, _ = column
+    return _md(place_name(ecosystem, "" if single_unit else unit, auxiliary))
 
 
 def _cell(row: Report, column: _Column) -> str:
@@ -111,8 +116,8 @@ def _cell(row: Report, column: _Column) -> str:
     if not places:
         return MARKS[row.result.status] if column[1] in applies_to(row.check) else NONE
     ecosystem = column[1]
-    by_place = {(place.unit, place.ecosystem): place for place in reversed(places)}
-    found = by_place.get(column) or by_place.get(("", ecosystem))
+    by_place = {_column_of(place): place for place in reversed(places)}
+    found = by_place.get(column) or by_place.get(("", ecosystem, False))
     if found is None:
         return NONE
     tools = ", ".join(_md(tool) for tool in found.tools)
@@ -153,7 +158,7 @@ def _grid_section(reports: Sequence[Report]) -> list[str]:
     columns = _columns(rows)
     if not columns:
         return ["## Results by ecosystem", "", _NO_ECOSYSTEM] if rows else []
-    units = list(dict.fromkeys(unit for unit, _ in columns))
+    units = list(dict.fromkeys(column[0] for column in columns))
     if len(columns) <= MOST_COLUMNS or len(units) == 1:
         return ["## Results by ecosystem", "", *_grid(rows, columns, len(units) == 1)]
     lines = ["## Results by ecosystem"]
@@ -180,10 +185,10 @@ def _anchor(id_: str) -> str:
 
 
 def _place_anchor(report: Report, place: Placed) -> str:
-    return _anchor(place_id(report.check.name, place.ecosystem, place.unit))
+    return _anchor(place_id(report.check.name, place.ecosystem, place.unit, auxiliary=bool(place.auxiliary)))
 
 
-FINDINGS = (Status.WARN, Status.FAIL, Status.ERROR)  # the statuses a finding has
+FINDINGS = (Status.WARN, Status.FAIL, Status.UNKNOWN)  # the statuses a finding has
 
 
 def _finding_body(report: Report, git: Git) -> list[str]:

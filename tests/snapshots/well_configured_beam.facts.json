@@ -143,8 +143,8 @@
       "kind": "AuxiliaryCode",
       "named": [],
       "origin": ".",
-      "primary": [],
-      "stray": []
+      "own": [],
+      "primary": []
     },
     {
       "build_systems": [
@@ -1660,24 +1660,9 @@
       "configurations": [],
       "default_compiler": false,
       "ecosystems": [
-        "JSON Schema"
-      ],
-      "heuristic": false,
-      "job": ".github/workflows/ci-lint.yml:ci-lint",
-      "kind": "Job",
-      "name": ".github/workflows/ci-lint.yml: ci-lint",
-      "origin": ".github/workflows/ci-lint.yml:3:3 (jobs.ci-lint)",
-      "os": "linux",
-      "services": [],
-      "toolchains": []
-    },
-    {
-      "compilers": [],
-      "configurations": [],
-      "default_compiler": false,
-      "ecosystems": [
         "BEAM"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Job",
@@ -1703,6 +1688,7 @@
       "ecosystems": [
         "BEAM"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Job",
@@ -1728,6 +1714,7 @@
       "ecosystems": [
         "BEAM"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Job",
@@ -1753,6 +1740,7 @@
       "ecosystems": [
         "BEAM"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Job",
@@ -1778,6 +1766,7 @@
       "ecosystems": [
         "BEAM"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:erlang",
       "kind": "Job",
@@ -1795,20 +1784,6 @@
           "version": "OTP 27"
         }
       ]
-    },
-    {
-      "compilers": [],
-      "configurations": [],
-      "default_compiler": false,
-      "ecosystems": [],
-      "heuristic": false,
-      "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
-      "kind": "Job",
-      "name": ".github/workflows/copy-paste-detection.yml: copy-paste-detection",
-      "origin": ".github/workflows/copy-paste-detection.yml:2:3 (jobs.copy-paste-detection)",
-      "os": "linux",
-      "services": [],
-      "toolchains": []
     },
     {
       "kind": "ConfigurationFile",
@@ -1842,6 +1817,7 @@
       "on": [],
       "only": null,
       "origin": ".github/dependabot.yml:3:5 (updates[0])",
+      "switched_off": "",
       "updater": "Dependabot"
     },
     {
@@ -1856,6 +1832,7 @@
       "on": [],
       "only": null,
       "origin": ".github/dependabot.yml:9:5 (updates[1])",
+      "switched_off": "",
       "updater": "Dependabot"
     },
     {
@@ -1925,6 +1902,7 @@
       "reader": "license files"
     },
     {
+      "based_on": "",
       "declaration": false,
       "kind": "LicenseFile",
       "licenses": [
@@ -3156,16 +3134,6 @@
           "compilers": [],
           "configurations": [],
           "ecosystems": [
-            "JSON Schema"
-          ],
-          "name": ".github/workflows/ci-lint.yml: ci-lint",
-          "os": "linux",
-          "toolchains": []
-        },
-        {
-          "compilers": [],
-          "configurations": [],
-          "ecosystems": [
             "BEAM"
           ],
           "name": ".github/workflows/ci.yml: test (ubuntu-latest, 1.17, 27)",
@@ -3226,14 +3194,6 @@
             "BEAM Elixir 1.18",
             "BEAM OTP 27"
           ]
-        },
-        {
-          "compilers": [],
-          "configurations": [],
-          "ecosystems": [],
-          "name": ".github/workflows/copy-paste-detection.yml: copy-paste-detection",
-          "os": "linux",
-          "toolchains": []
         }
       ],
       "providers": [

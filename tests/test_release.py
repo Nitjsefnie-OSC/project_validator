@@ -59,8 +59,8 @@ class MetadataTests(unittest.TestCase):
         self.assertIn("Programming Language :: Python :: 3.12", project["classifiers"])
         self.assertIn("Development Status :: 3 - Alpha", project["classifiers"])
         urls = project["urls"]
-        self.assertEqual(urls["Repository"], "https://github.com/cpp-best-practices/project_validator")
-        self.assertEqual(urls["Issues"], "https://github.com/cpp-best-practices/project_validator/issues")
+        self.assertEqual(urls["Repository"], "https://github.com/found-empty/emptyproof")
+        self.assertEqual(urls["Issues"], "https://github.com/found-empty/emptyproof/issues")
 
 
 class JsonFormatTests(unittest.TestCase):
@@ -85,7 +85,7 @@ class JsonFormatTests(unittest.TestCase):
     def test_the_score_sits_beside_the_results(self) -> None:
         with temp_project({"main.py": "print(1)\n"}) as root:
             output = json.loads(_stdout("--format", "json", "--score", str(root)))
-        self.assertEqual(sorted(output), ["about", "format", "results", "score", "version"])
+        self.assertEqual(sorted(output), ["about", "format", "notes", "results", "score", "version"])
 
 
 def _stdout(*arguments: str) -> str:

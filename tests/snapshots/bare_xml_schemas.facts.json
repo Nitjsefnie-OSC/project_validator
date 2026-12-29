@@ -41,8 +41,8 @@
       "kind": "AuxiliaryCode",
       "named": [],
       "origin": ".",
-      "primary": [],
-      "stray": []
+      "own": [],
+      "primary": []
     },
     {
       "build_systems": [],

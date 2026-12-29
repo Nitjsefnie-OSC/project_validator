@@ -131,8 +131,8 @@
       "kind": "AuxiliaryCode",
       "named": [],
       "origin": ".",
-      "primary": [],
-      "stray": []
+      "own": [],
+      "primary": []
     },
     {
       "build_systems": [
@@ -3304,24 +3304,9 @@
       "configurations": [],
       "default_compiler": false,
       "ecosystems": [
-        "JSON Schema"
-      ],
-      "heuristic": false,
-      "job": ".github/workflows/ci-lint.yml:ci-lint",
-      "kind": "Job",
-      "name": ".github/workflows/ci-lint.yml: ci-lint",
-      "origin": ".github/workflows/ci-lint.yml:3:3 (jobs.ci-lint)",
-      "os": "linux",
-      "services": [],
-      "toolchains": []
-    },
-    {
-      "compilers": [],
-      "configurations": [],
-      "default_compiler": false,
-      "ecosystems": [
         "Go"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Job",
@@ -3343,6 +3328,7 @@
       "ecosystems": [
         "Go"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Job",
@@ -3364,6 +3350,7 @@
       "ecosystems": [
         "Go"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Job",
@@ -3385,6 +3372,7 @@
       "ecosystems": [
         "Go"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Job",
@@ -3406,6 +3394,7 @@
       "ecosystems": [
         "Go"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Job",
@@ -3427,6 +3416,7 @@
       "ecosystems": [
         "Go"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Job",
@@ -3445,37 +3435,10 @@
       "compilers": [],
       "configurations": [],
       "default_compiler": false,
-      "ecosystems": [],
-      "heuristic": false,
-      "job": ".github/workflows/codeql.yml:analyze",
-      "kind": "Job",
-      "name": ".github/workflows/codeql.yml: analyze",
-      "origin": ".github/workflows/codeql.yml:5:3 (jobs.analyze)",
-      "os": "linux",
-      "services": [],
-      "toolchains": []
-    },
-    {
-      "compilers": [],
-      "configurations": [],
-      "default_compiler": false,
-      "ecosystems": [],
-      "heuristic": false,
-      "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
-      "kind": "Job",
-      "name": ".github/workflows/copy-paste-detection.yml: copy-paste-detection",
-      "origin": ".github/workflows/copy-paste-detection.yml:2:3 (jobs.copy-paste-detection)",
-      "os": "linux",
-      "services": [],
-      "toolchains": []
-    },
-    {
-      "compilers": [],
-      "configurations": [],
-      "default_compiler": false,
       "ecosystems": [
         "Python"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/function-limits.yml:function-limits",
       "kind": "Job",
@@ -3507,6 +3470,7 @@
       "on": [],
       "only": null,
       "origin": ".github/dependabot.yml:3:5 (updates[0])",
+      "switched_off": "",
       "updater": "Dependabot"
     },
     {
@@ -3521,6 +3485,7 @@
       "on": [],
       "only": null,
       "origin": ".github/dependabot.yml:9:5 (updates[1])",
+      "switched_off": "",
       "updater": "Dependabot"
     },
     {
@@ -3579,6 +3544,7 @@
       "reader": "license files"
     },
     {
+      "based_on": "",
       "declaration": false,
       "kind": "LicenseFile",
       "licenses": [
@@ -3621,6 +3587,11 @@
       "origin": "codecov.yml:status target",
       "tool": "Codecov",
       "value": true
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "go.mod",
+      "reader": "cgo"
     },
     {
       "kind": "ConfigurationFile",
@@ -6274,16 +6245,6 @@
           "compilers": [],
           "configurations": [],
           "ecosystems": [
-            "JSON Schema"
-          ],
-          "name": ".github/workflows/ci-lint.yml: ci-lint",
-          "os": "linux",
-          "toolchains": []
-        },
-        {
-          "compilers": [],
-          "configurations": [],
-          "ecosystems": [
             "Go"
           ],
           "name": ".github/workflows/ci.yml: test (ubuntu-latest, 1.22)",
@@ -6351,22 +6312,6 @@
           "toolchains": [
             "Go 1.23"
           ]
-        },
-        {
-          "compilers": [],
-          "configurations": [],
-          "ecosystems": [],
-          "name": ".github/workflows/codeql.yml: analyze",
-          "os": "linux",
-          "toolchains": []
-        },
-        {
-          "compilers": [],
-          "configurations": [],
-          "ecosystems": [],
-          "name": ".github/workflows/copy-paste-detection.yml: copy-paste-detection",
-          "os": "linux",
-          "toolchains": []
         },
         {
           "compilers": [],

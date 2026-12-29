@@ -142,9 +142,24 @@ def _yaml_1_2() -> type:
 _NOT_PLAIN_SAFE = "\0 \t\r\n\x85\u2028\u2029,[]{}"
 
 
+def _tagged(prefix: str) -> Callable[[Any, str, Any], Tagged]:
+    """A constructor keeping a value whose tag is `prefix` and a suffix as `Tagged`."""
+
+    def construct(loader: Any, suffix: str, node: Any) -> Tagged:
+        yaml: Any = _yaml
+        if isinstance(node, yaml.SequenceNode):
+            return Tagged(tag=f"{prefix}{suffix}", value=loader.construct_sequence(node))
+        if isinstance(node, yaml.MappingNode):
+            return Tagged(tag=f"{prefix}{suffix}", value=loader.construct_mapping(node))
+        return Tagged(tag=f"{prefix}{suffix}", value=loader.construct_scalar(node))
+
+    return construct
+
+
 @cache
 def _loader() -> type:
-    """A safe loader that keeps values with local tags as `Tagged` instead of rejecting them."""
+    """A safe loader that keeps values with local tags, or Python ones (`!!python/name:x`, MkDocs Material's emoji
+    setting), as `Tagged` instead of rejecting them; nothing is constructed."""
     yaml: Any = _yaml
 
     # PyYAML ships no type hints: its loaders are Any.
@@ -162,14 +177,8 @@ def _loader() -> type:
                     "while constructing a mapping", node.start_mark, "found unhashable key", node.start_mark
                 ) from error
 
-    def tagged(loader: Any, suffix: str, node: Any) -> Tagged:
-        if isinstance(node, yaml.SequenceNode):
-            return Tagged(tag=f"!{suffix}", value=loader.construct_sequence(node))
-        if isinstance(node, yaml.MappingNode):
-            return Tagged(tag=f"!{suffix}", value=loader.construct_mapping(node))
-        return Tagged(tag=f"!{suffix}", value=loader.construct_scalar(node))
-
-    Loader.add_multi_constructor("!", tagged)
+    Loader.add_multi_constructor("!", _tagged("!"))
+    Loader.add_multi_constructor("tag:yaml.org,2002:python/", _tagged("!!python/"))
     return Loader
 
 
@@ -189,6 +198,14 @@ def load(text: str) -> object:
         raise YamlError(str(error).replace("\n", " "), *_position(error)) from error
     except RecursionError as error:
         raise YamlError(NESTED_MESSAGE) from error
+
+
+def loaded(text: str) -> object:
+    """`load`, with the `YamlError` returned instead of raised: for a reader that notes the file and goes on."""
+    try:
+        return load(text)
+    except YamlError as error:
+        return error
 
 
 def load_pairs(text: str) -> object:
@@ -280,3 +297,23 @@ def check_documents(text: str) -> None:
         raise YamlError(str(error).replace("\n", " ")) from error
     except RecursionError as error:
         raise YamlError(NESTED_MESSAGE) from error
+
+
+def one_or_many(value: object) -> list[object]:
+    """A YAML value written as a list or as one item: a list as it is, nothing for null, else the one item (#859)."""
+    return value if isinstance(value, list) else [] if value is None else [value]
+
+
+def items(value: object) -> list[object]:
+    """A YAML value that must be a list: the list, or nothing (#859)."""
+    return value if isinstance(value, list) else []
+
+
+def scalar(value: object) -> str:
+    """A YAML scalar as written: `true`, not Python's `True` (#859)."""
+    return str(value).lower() if isinstance(value, bool) else str(value)
+
+
+def turned_off(value: str) -> bool:
+    """Whether a setting's text switches it off: empty, `0`, `false`, `no` or `off`, in any case (#859)."""
+    return value.strip().lower() in {"", "0", "false", "no", "off"}

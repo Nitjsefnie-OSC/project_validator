@@ -25,7 +25,15 @@ from project_validator.facts.flags import errors_requirements, flag_requirements
 from project_validator.facts.formatting import Enforcement, flagged, format_tool
 from project_validator.facts.jobs import Job
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
-from project_validator.facts.practices import Evidence, Found, Practice, PracticeName, Requirement, Wording
+from project_validator.facts.practices import (
+    Evidence,
+    Found,
+    Practice,
+    PracticeName,
+    Requirement,
+    Wording,
+    without_program,
+)
 from project_validator.facts.settings import SettingsReader, toml_settings
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
 from project_validator.facts.tools import Definition, Run, defined_by, starts, when
@@ -138,11 +146,14 @@ def builds_fortran(job: Job) -> bool:
 
 
 def _compilers(job: Job) -> frozenset[str]:
+    """The Fortran compilers a job names (upstream #777), else those of its C and C++ compilers that compile it."""
+    if job.fortran_compilers:
+        return job.fortran_compilers
     return job.compilers & FORTRAN_COMPILERS if builds_fortran(job) else frozenset()
 
 
 def _uses_runner_default_compiler(job: Job) -> bool:
-    return job.default_compiler and builds_fortran(job)
+    return job.default_compiler and not job.fortran_compilers and builds_fortran(job)
 
 
 FORTRAN_COMPILERS_AXIS = ToolchainAxis(
@@ -301,19 +312,13 @@ FORTRAN_PROGRAMS = SettingsReader(
 )
 
 
-def _no_program(facts: Facts) -> str | None:
-    if facts.where(Setting, tool="Fortran programs"):
-        return None
-    return "no Fortran program is built; a library has no binary"
-
-
 HARDENING = Practice(
     name=PracticeName.HARDENING,
     languages=FORTRAN_LANGUAGE,
     requirements=_hardening,
     reads=BUILD_FILES,
     compilers=ci_compilers,
-    skipped=_no_program,
+    skipped=without_program("Fortran programs", "no Fortran program is built"),
     words=Wording(
         kind="hardening options",
         hint=f"enable {FHARDENED} (GCC 14+) or {', '.join(_PROTECTIONS)}",
@@ -325,8 +330,8 @@ HARDENING = Practice(
 FPRETTIFY = format_tool(
     name="fprettify",
     languages=FORTRAN_LANGUAGE,
-    can={Enforcement.CHECK: "fprettify --diff --recursive .", Enforcement.APPLY: "fprettify --recursive ."},
-    formats=flagged(("fprettify",), checks=("--diff", "-d", "--stdout", "-s")),
+    can={Enforcement.APPLY: "fprettify --recursive ., with the job failing on git diff --exit-code"},
+    formats=flagged(("fprettify",), checks=(), reports=("--diff", "-d", "--stdout", "-s")),
     style=defined_by(named=(".fprettify.rc",)),
 )
 
@@ -376,7 +381,6 @@ FORTRAN_ECOSYSTEM = Ecosystem(
     links={FORTRAN: "https://fortran-lang.org/"},
     languages=FORTRAN_LANGUAGE,
     build_systems=(CMAKE, MESON, FPM),
-    default_build_system=FPM,
     ci_programs=CI_PROGRAMS,
     ci_usage=CI_USAGE,
     source_suffixes=dict.fromkeys(FORTRAN_SUFFIXES, FORTRAN),

@@ -33,6 +33,7 @@ from tests.support import (
     make_context,
     temp_project,
     uses,
+    workflow_steps,
 )
 
 LAYOUT = "Dockerfile"
@@ -221,6 +222,60 @@ class DockerTests(LayoutTestCase, layout=LAYOUT):
         self.assertEqual(result.status, Status.FAIL)
         self.assertIn("Dockerfile:1:1: the first instruction is RUN, not FROM", result.details)
 
+    def test_a_compose_build_reads_the_dockerfiles_its_services_build(self) -> None:
+        """`docker compose build` builds each service's `build` (#913)."""
+        composed = {"compose.yaml": "services:\n  app:\n    build: .\n"}
+        for line, by in (
+            ("docker compose build", "reads it with docker"),
+            ("docker compose build app", "reads it with docker"),
+            ("docker-compose -f compose.yaml build app", "reads it with docker-compose"),
+        ):
+            with self.subTest(line=line):
+                result = self._run(data_wellformed, {**composed, **ci(line)})
+                self.assertIn(f"Docker: 1 Dockerfile file parses, and CI {by}", result.message)
+        # A Compose file elsewhere: named by -f or --file, or the default one where the step runs.
+        elsewhere = {"ci/compose.ci.yaml": "services:\n  app:\n    build: ..\n"}
+        for line in ("docker compose -f ci/compose.ci.yaml build", "docker compose --file ci/compose.ci.yaml build"):
+            with self.subTest(line=line):
+                result = self._run(data_wellformed, {**elsewhere, **ci(line)})
+                self.assertIn("Docker: 1 Dockerfile file parses, and CI reads it with docker", result.message)
+        for files in (
+            {**composed, **ci("docker compose -f other.yaml build")},
+            {**composed, **ci("docker compose up")},
+            {**composed, **ci("docker compose run app make build")},
+            {**composed, **ci("docker-compose -p build up")},
+            {"compose.yaml": "services:\n  app:\n    image: alpine\n", **ci("docker compose build")},
+            {
+                "compose.yaml": "services:\n  app:\n    build: https://github.com/a/b.git\n",
+                **ci("docker compose build"),
+            },
+        ):
+            with self.subTest(files=files):
+                self.assertIn("nothing in CI checks it", self._run(data_wellformed, files).message)
+
+    def test_a_compose_build_without_f_reads_the_override_files_where_compose_looks(self) -> None:
+        """Without -f, Compose reads the override file too, in the step's folder or `--project-directory` (#913)."""
+        override = {
+            "compose.yaml": "services:\n  app:\n    image: x\n",
+            "compose.override.yaml": "services:\n  app:\n    build: .\n",
+            **ci("docker compose build"),
+        }
+        in_ci = "services:\n  app:\n    build: ..\n"
+        moved = {"ci/compose.yaml": in_ci, **ci("docker compose --project-directory ci build")}
+        step = {"ci/compose.yaml": in_ci, **workflow_steps({"run": "docker compose build", "working-directory": "ci"})}
+        # `-f` names its file from the step's folder, whatever --project-directory says.
+        named = {
+            "compose.ci.yaml": "services:\n  app:\n    build: .\n",
+            **ci("docker compose --project-directory ci -f compose.ci.yaml build"),
+        }
+        step_named = {
+            "ci/compose.ci.yaml": in_ci,
+            **workflow_steps({"run": "docker compose -f compose.ci.yaml build", "working-directory": "ci"}),
+        }
+        for files in (override, moved, step, named, step_named):
+            with self.subTest(files=sorted(files)):
+                self.assertIn("CI reads it with docker", self._run(data_wellformed, files).message)
+
     def test_hadolint_lints_and_its_security_rules_scan(self) -> None:
         for files in (ci("hadolint Dockerfile"), github_action("hadolint/hadolint-action@v3")):
             with self.subTest(files=files):
@@ -273,6 +328,32 @@ class DockerTests(LayoutTestCase, layout=LAYOUT):
             ci("hadolint --failure-threshold none Dockerfile"),
             ci("hadolint --no-fail Dockerfile"),
             github_action("hadolint/hadolint-action@v3", **{"no-fail": "true"}),
+        ):
+            with self.subTest(files=files):
+                self.assertEqual(self._run(warnings_as_errors, files).status, Status.FAIL)
+
+    def test_a_misconfiguration_scanner_failing_on_any_finding_is_the_linter_too(self) -> None:
+        """docs/rules.md section 8 names checkov, `trivy config` and KICS beside hadolint: each fails on any finding
+        unless told not to (#906)."""
+        for files in (
+            ci("checkov -d ."),
+            ci("trivy config --exit-code 1 ."),
+            ci("kics scan -p ."),
+            ci("kics scan -p . --ignore-on-exit errors"),
+            github_action("bridgecrewio/checkov-action@v12"),
+            github_action("checkmarx/kics-github-action@v2"),
+            github_action("aquasecurity/trivy-action@0.30.0", **{"scan-type": "config", "exit-code": "1"}),
+        ):
+            with self.subTest(files=files):
+                self.assertEqual(self._run(warnings_as_errors, files).status, Status.PASS)
+        for files in (
+            ci("checkov -d . --soft-fail"),
+            ci("trivy config ."),
+            ci("kics scan -p . --ignore-on-exit results"),
+            ci("kics scan -p . --ignore-on-exit=all"),
+            github_action("bridgecrewio/checkov-action@v12", soft_fail="true"),
+            github_action("checkmarx/kics-github-action@v2", ignore_on_exit="results"),
+            github_action("aquasecurity/trivy-action@0.30.0", **{"scan-type": "config"}),
         ):
             with self.subTest(files=files):
                 self.assertEqual(self._run(warnings_as_errors, files).status, Status.FAIL)
@@ -496,6 +577,13 @@ class DockerIgnoreTests(unittest.TestCase):
         }
         self.assertEqual(self._docker(image_only).status, Status.PASS)
 
+    def test_a_compose_service_s_context(self) -> None:
+        """A service's `build.context`, and its `build.dockerfile` within it (#913)."""
+        compose = "services:\n  app:\n    build:\n      context: ..\n      dockerfile: docker/Dockerfile\n"
+        files = {"docker/Dockerfile": FROM, "deploy/compose.yaml": compose, "docker/.dockerignore": ".git\n"}
+        self.assertIn("docker/Dockerfile: no .dockerignore in .", self._docker(files).details)
+        self.assertEqual(self._docker({**files, ".dockerignore": ".git\n"}).status, Status.PASS)
+
     def test_test_and_vendored_dockerfiles_are_not_asked(self) -> None:
         self.assertEqual(self._docker({"tests/fixtures/app/Dockerfile": FROM}), Result.skipped("no Dockerfile"))
         with temp_project({".gitignore": "build/\n", "vendor/lib/Dockerfile": FROM, "app.Dockerfile": FROM}) as root:
@@ -539,7 +627,7 @@ class ImageTestsTests(unittest.TestCase):
                         "image build runs, but only builds the image, and runs nothing in it",
                         f"run them in CI with {_RUNS_IT}",
                         "image build runs in CI, but only builds the image, and runs nothing in it",
-                        held="weaker",
+                        cause="core-only",
                     ),
                 )
 

@@ -17,7 +17,11 @@ test` (`testOnly`, `testQuick`), `mill __.test` or `scala-cli test`.
 ## `coverage`
 
 scoverage (statements and branches): `sbt coverage test coverageReport` (or `coverageAggregate`), or Mill's
-`__.scoverage.xmlReport` (`htmlReport`, `consoleReport`). sbt-jacoco (`sbt jacoco`) counts.
+`__.scoverage.xmlReport` (`htmlReport`, `consoleReport`). sbt-jacoco (`sbt jacoco`) counts lines and branches.
+
+Thresholds: sbt-scoverage's minimums (`coverageMinimumStmtTotal`, `coverageMinimumBranchTotal`, their `PerPackage` and
+`PerFile` forms, the legacy `coverageMinimum`) in an `.sbt` file, with `coverageFailOnMinimum := true`: without it, the
+report fails nothing.
 
 ## `platform-matrix`
 
@@ -27,8 +31,9 @@ versions a job switches to (`sbt ++3.3.5 test`, `scala-cli --scala 3.3.5`, a `sc
 
 ## `compiler-warnings`
 
-`-deprecation`, `-feature` and `-Xlint` (Scala 2) or `-Wunused` / `-Wall` (Scala 3) in `scalacOptions` (scala-cli's `//>
-using options`), or sbt-tpolecat (also bundled by sbt-typelevel and sbt-http4s-org).
+The core is `-deprecation`, `-feature` and `-unchecked`; the rest `-Xlint` (Scala 2) or `-Wunused` / `-Wall` (Scala 3)
+([#871](https://github.com/found-empty/emptyproof/issues/871)). They count in `scalacOptions` (scala-cli's `//> using
+options`), or by sbt-tpolecat, which sets them all (also bundled by sbt-typelevel and sbt-http4s-org).
 
 ## `warnings-as-errors`
 

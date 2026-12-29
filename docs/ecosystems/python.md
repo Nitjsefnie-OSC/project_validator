@@ -11,7 +11,8 @@ unknown where it does not settle it.
 
 `test_*.py` or `*_test.py` files (`*_tests.py` under a tests directory), or any module with `unittest.TestCase` classes,
 run by pytest, unittest (`coverage run -m` too), nox, or as a script (`python tests.py`). A `pyproject.toml` whose
-packages all live outside its directory (Poetry `packages` with `from`, Polylith bricks) is skipped.
+packages all live outside its directory (Poetry `packages` with `from`, Polylith bricks) is skipped. Stubs (`.pyi`)
+are tested by mypy's stubtest (`python -m mypy.stubtest`).
 
 ## `fuzz-testing`
 
@@ -23,6 +24,9 @@ Hypothesis. A committed corpus directory the run is given (`python <target>.py c
 
 coverage.py (`coverage run --branch`, or `branch = true` in `.coveragerc`, setup.cfg, tox.ini or pyproject.toml) or
 pytest-cov (`--cov --cov-branch`, also from pytest's `addopts`).
+Thresholds: `--fail-under` (`--cov-fail-under`) or `fail_under`. The covdefaults plugin (`plugins = covdefaults`)
+turns on branch coverage and sets `fail_under` to 100 unless the configuration sets it. Stubs (`.pyi`) are skipped,
+named.
 
 ## `platform-matrix`
 
@@ -30,11 +34,19 @@ The toolchains are Python versions.
 
 ## `compiler-warnings`
 
-Warnings are errors: `-W error`, `PYTHONWARNINGS=error`, or pytest `filterwarnings = error`.
+The core is a CI test run (pytest, unittest or nox) keeping Python's default warnings; the rest is dev mode (`-X dev`
+or `PYTHONDEVMODE=1`, which pytest-xdist's workers inherit too). Each counts in the units its run reaches. A filter for
+all warnings lowers the defaults: `-W ignore` or `PYTHONWARNINGS=ignore` on the run, or `-p no:warnings`,
+`--disable-warnings` or a bare `ignore` in `filterwarnings` in the pytest settings above it. The settings file is then
+named. A later filter for all warnings overrides an earlier one (`-W ignore -W default`); one category ignored (`-W
+ignore::DeprecationWarning`) lowers nothing ([#872](https://github.com/found-empty/emptyproof/issues/872)).
 
 ## `warnings-as-errors`
 
-The same settings, in the CI runs of the code: code no run reaches with them is missed.
+All warnings made errors, as the last filter for all warnings: `-W error` (or `-Werror`, pytest's `--pythonwarnings
+error` and `addopts`), `PYTHONWARNINGS=error`, or a bare `error` in pytest's `filterwarnings`. One category made errors
+(`-W error::DeprecationWarning`, `filterwarnings = ["error::DeprecationWarning"]`) is the core alone: it warns. Each
+counts in the CI test runs it reaches; code no run reaches with them is missed.
 
 ## `type-checking`
 
@@ -53,8 +65,8 @@ job; mutatest needs `--exception` (`-x`).
 
 ## `code-formatting`
 
-`ruff format --check` (or `--diff`; `[tool.ruff]`, ruff.toml or .ruff.toml), `black --check` (or `--diff`;
-`[tool.black]`), `autopep8 --exit-code` or `yapf --diff`; the `psf/black` or `astral-sh/ruff-action` actions; the
+`ruff format --check` (or `--diff`; `[tool.ruff]`, ruff.toml or .ruff.toml), `black --check` (`[tool.black]`; `--diff`
+alone exits 0), `autopep8 --exit-code` or `yapf --diff`; the `psf/black` or `astral-sh/ruff-action` actions; the
 `ruff-format` or `black` hooks.
 
 ## `function-limits`
