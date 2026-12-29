@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Sized
+from itertools import chain
 from typing import TYPE_CHECKING
 
 from project_validator import ci
@@ -31,16 +32,18 @@ from project_validator.facts import (
     outputs,
     repository,
     settings,
+    skipped,
     structure,
     testing,
     tools,
     wellformed,
 )
-from project_validator.facts.suppressions import suppressions
+from project_validator.facts.suppressions import configured_off, suppressions
+from project_validator.tools import licenses as license_files
 
 if TYPE_CHECKING:
     from project_validator.core import Context, Project
-    from project_validator.facts.expansion import Action, CommandExpander
+    from project_validator.facts.expansion import CommandExpander
 
 
 def _stage[T](context: Context, name: str, compute: Callable[[], T], before: Facts | None = None) -> T:
@@ -99,34 +102,52 @@ def extract_facts(context: Context) -> Facts:
     )
     found = _stage(context, "the CI jobs", lambda: found + ci.job_facts(found, project), before=found)
     found = _stage(context, "the units CI tests", lambda: structure.ci_test_units(project, found), before=found)
-    found = _stage(
-        context, "local automation", lambda: found + _local(context, found, expanders, actions), before=found
-    )
+    found = _stage(context, "local automation", lambda: found + _local(context, found, expanders), before=found)
     found = _configured(context, found)
+    # After the license files, which the configuration readers read.
+    found = _stage(
+        context, "the copyright holders", lambda: found + license_files.other_holders(project, found), before=found
+    )
+    return _runs(context, found)
+
+
+def _runs(context: Context, found: Facts) -> Facts:
+    """The tests CI selects, what configuration turns off, the tool runs and the suppressions."""
+    project = context.project
     # Only tools of the project's languages and formats: another language's tool answers no question and would only
     # grow the facts.
     names = structure.project_languages(found) | structure.project_formats(found)
     used = tuple(tool for tool in tools.known_tools() if tool.languages & names)
-    found = _stage(context, "the tests CI selects", lambda: found + testing.unselected(project, found), before=found)
+    found = _stage(
+        context,
+        "the tests CI selects",
+        lambda: found + chain(testing.unselected(project, found), testing.loading_packages(project, found)),
+        before=found,
+    )
+    found = _stage(
+        context, "what configuration turns off", lambda: found + configured_off(project, found), before=found
+    )
     found = _stage(context, "the tool runs", lambda: found + tools.tool_runs(found, used), before=found)
-    return _stage(context, "what the tools turn off", lambda: found + suppressions(project, found), before=found)
+    return _stage(context, "the suppressions", lambda: found + suppressions(project, found), before=found)
 
 
-def _local(
-    context: Context, found: Facts, expanders: tuple[CommandExpander, ...], actions: tuple[Action, ...]
-) -> Facts:
-    """Local automation CI never runs, expanded, without what could not be read (`facts.local`)."""
+def _local(context: Context, found: Facts, expanders: tuple[CommandExpander, ...]) -> Facts:
+    """Local automation CI never runs, expanded, without what could not be read (`facts.local`); a file that does not
+    parse is noted."""
     commands = local.local_commands(context, found)
-    return Facts(tuple(local.local_runs(expansion.expanded(commands, context, expanders, actions), found)))
+    runs = local.local_runs(expansion.expanded(commands, context, expanders), found)  # commands only: no action steps
+    return Facts((*runs, *local.local_notes(context)))
 
 
 def _configured(context: Context, found: Facts) -> Facts:
-    """Configuration settings, then tests importing the native modules they build (one stage: settings name them)."""
+    """Configuration settings, then tests importing the native modules they build (one stage: settings name them), and
+    the files some checks skip that ecosystems find."""
     readers, binders = settings.known_settings_readers(), testing.known_binders()
 
     def read() -> Facts:
         configured = found + settings.settings_facts(context, readers, found)
         configured = configured + testing.native_module_tests(context.project, configured, binders)
+        configured = configured + skipped.skippable_facts(context.project, configured)
         return configured + compiled.unlisted_facts(context.project, configured)
 
     return _stage(context, "the settings", read, before=found)

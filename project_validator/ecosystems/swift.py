@@ -22,11 +22,11 @@ from project_validator.facts.axes import versions_axis
 from project_validator.facts.coverage import Granularity, coverage_tool, measured
 from project_validator.facts.dependencies import Lock, PackageManager, lockfile_reader, manifest_reader
 from project_validator.facts.expansion import Action
-from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
+from project_validator.facts.formatting import Enforcement, changes_kept, flagged, format_tool, formatted
 from project_validator.facts.fuzzing import LIBFUZZER_OPTION, FuzzTargets, PropertyTests, fuzzed, fuzzer
 from project_validator.facts.limits import Rule, limiter, unlimited
 from project_validator.facts.mutation import mutated, mutation_tool
-from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
+from project_validator.facts.outputs import BuildOutput, directories, directory_output, ignored_at_top_level
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required, requirement_reader
 from project_validator.facts.settings import (
     SettingsReader,
@@ -82,15 +82,7 @@ SWIFTPM = BuildSystem(
     build_types=swiftpm_build_types,
     standalone=standalone_package,
 )
-SWIFTPM_BUILD_DIRECTORY = BuildOutput(
-    name="the .build directory",
-    languages=SWIFT_ONLY,
-    build_systems=frozenset({"SwiftPM"}),
-    globs=ignored_at_top_level(r"\.build"),
-    paths=directories(".build"),
-    hint="consider ignoring .build/",
-    artifacts=(".build/",),
-)
+SWIFTPM_BUILD_DIRECTORY = directory_output(".build", languages=SWIFT_ONLY, build_systems=frozenset({"SwiftPM"}))
 XCODE = BuildSystem(
     name="Xcode",
     files=("*.xcodeproj/", "*.xcworkspace/"),
@@ -365,11 +357,12 @@ _BUILDS = (("swift", "build"), ("swift", "test"), ("xcodebuild",))
 
 
 def _swiftlint(command: Command, facts: Facts) -> Run | None:
-    """`swiftlint` (or `swiftlint lint`) without fixing, or a build running its build tool plugin."""
+    """`swiftlint` (or `swiftlint lint`), or a build running its build tool plugin. `--fix` corrects and fails on
+    nothing: it counts only when its fixes fail the job or land in the change (docs/rules.md section 8, fix mode)."""
     argv = resolved(command)
     if starts_with(argv, ("swiftlint",)):
-        fixes = has_option(argv, "--fix", "--autocorrect") or argv[1:2] in (("--fix",), ("autocorrect",))
-        return None if fixes else analysed()
+        fixing = has_option(argv, "--fix", "--autocorrect") or argv[1:2] == ("autocorrect",)
+        return None if fixing and not changes_kept(command, facts).enforced else analysed()
     builds = starts_with(argv, *_BUILDS) is not None
     read = facts.where(Setting, tool="SwiftPM", key="plugin", value="SwiftLint")
     return analysed(read=read) if builds and read else None

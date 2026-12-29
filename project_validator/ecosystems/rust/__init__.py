@@ -3,21 +3,23 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
 
+from project_validator.core import Context
 from project_validator.ecosystems.model import BuildSystem, Ecosystem, toml_members, toolchain_patterns
 from project_validator.facts import Command, resolved
 from project_validator.facts.arguments import option_values
 from project_validator.facts.axes import versions_axis
 from project_validator.facts.dependencies import Dependencies, Lock, PackageManager, lockfile_reader, manifest_reader
-from project_validator.facts.expansion import Action, joined
+from project_validator.facts.expansion import Action, CommandExpander, Expansion, Launched, joined
 from project_validator.facts.history import package_version_reader
 from project_validator.facts.licenses import declared_license_reader, toml_license
 from project_validator.facts.manifests import Unreadable, load_toml, nested, read_toml
-from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
+from project_validator.facts.outputs import directory_output
 from project_validator.facts.shell import split_words
 from project_validator.facts.testing import Binder
+from project_validator.facts.tools import global_valued_options
 from project_validator.facts.versions import declared_version_reader, pinned_file, toml_version
 
 
@@ -31,12 +33,17 @@ def is_cargo_target(directory: Path) -> bool:
 _CARGO_BUILDS = (("build",), ("test",), ("run",), ("nextest", "run"))
 
 
+def _built(command: Command) -> tuple[str, ...] | None:
+    """The arguments of cargo build, test, run or nextest run, after cargo's global options; None for another."""
+    argv = cargo_argv(resolved(command))
+    return argv if argv[:1] == ("cargo",) and any(argv[1 : 1 + len(sub)] == sub for sub in _CARGO_BUILDS) else None
+
+
 def cargo_build_types(command: Command) -> frozenset[str]:
     """The profile cargo build, test, run or nextest uses: release (`--release`), else debug; none for another."""
-    argv = [word for word in resolved(command) if not word.startswith("+")]
-    if argv[:1] != ["cargo"] or not any(tuple(argv[1 : 1 + len(sub)]) == sub for sub in _CARGO_BUILDS):
+    if (argv := _built(command)) is None:
         return frozenset()
-    profiles = option_values(tuple(argv), "--profile")
+    profiles = option_values(argv, "--profile")
     if "--release" in argv or "release" in profiles:
         return frozenset({"release"})
     return frozenset() if profiles else frozenset({"debug"})
@@ -44,20 +51,21 @@ def cargo_build_types(command: Command) -> frozenset[str]:
 
 def cargo_profile_build_types(command: Command, read: Callable[[str], str | None]) -> frozenset[str]:
     """A custom profile's build type (`--profile fast`): that of the built-in profile it `inherits` in Cargo.toml."""
-    argv = [word for word in resolved(command) if not word.startswith("+")]
-    if argv[:1] != ["cargo"] or not any(tuple(argv[1 : 1 + len(sub)]) == sub for sub in _CARGO_BUILDS):
+    if (argv := _built(command)) is None or not (profiles := option_values(argv, "--profile")):
         return frozenset()
-    profiles = option_values(tuple(argv), "--profile")
-    text = read(joined(command.directory, "Cargo.toml")) if profiles else None
-    if not profiles or text is None:
+    if (text := read(joined(command.directory, "Cargo.toml"))) is None:
         return frozenset()
     declared = nested(read_toml(text), "profile")  # None when it does not parse: the build type is unknown
-    name, seen = profiles[0], set()
-    while isinstance(declared, dict) and name not in _BUILT_IN_PROFILES and name not in seen:
+    # Each profile inherits from the one it names, until a built-in one; a missing or looping chain is none.
+    name: object = profiles[0]
+    seen: set[str] = set()
+    while isinstance(declared, dict) and isinstance(name, str) and name not in _BUILT_IN_PROFILES.keys() | seen:
         seen.add(name)
         found = declared.get(name)
-        name = str(found.get("inherits", "")) if isinstance(found, dict) else ""
-    return frozenset({_BUILT_IN_PROFILES[name]}) if name in _BUILT_IN_PROFILES else frozenset()
+        name = found.get("inherits") if isinstance(found, dict) else None
+    return (
+        frozenset({_BUILT_IN_PROFILES[name]}) if isinstance(name, str) and name in _BUILT_IN_PROFILES else frozenset()
+    )
 
 
 _BUILT_IN_PROFILES = {"release": "release", "bench": "release", "dev": "debug", "test": "debug"}
@@ -66,21 +74,64 @@ RUST_LANGUAGE = frozenset({"Rust"})
 # One of cargo's toolchain or global options before its subcommand.
 CARGO_OPTIONS = r"(?:\+\S+|--config[=\s]\S+|-Z\s*\S+|-C\s+\S+|--color[=\s]\S+|--locked|--frozen|--offline|-[qv]+)"
 _CARGO_OPTION = re.compile(CARGO_OPTIONS)
-_CARGO_VALUED = frozenset({"--config", "-Z", "-C", "--color"})
 
 
 def cargo_argv(argv: tuple[str, ...]) -> tuple[str, ...]:
-    """A cargo command without toolchain and global options (`cargo +nightly --config x clippy` is `cargo clippy`)."""
+    """A cargo command without toolchain and global options (`cargo +nightly --config x clippy` is `cargo clippy`).
+    One moved with `-C sub` stays as it is: it runs as the command CARGO_DIRECTORY gives, in `sub` (#967)."""
     if argv[:1] != ("cargo",):
         return argv
-    words = list(argv[1:])
+    valued, words = _global_options(argv)
+    return argv if "-C" in valued else ("cargo", *words)
+
+
+def _global_options(argv: tuple[str, ...]) -> tuple[dict[str, str], tuple[str, ...]]:
+    """A cargo command's global options that take a value, and the words after its global options."""
+    words, found = list(argv[1:]), {}
     while words and _CARGO_OPTION.fullmatch(words[0]):
         words.pop(0)
-    while len(words) > 1 and words[0] in _CARGO_VALUED:
-        del words[:2]
+    valued = global_valued_options()["cargo"]
+    while words and (option := _valued(words[0], valued)):
+        name, value = option
+        if value is None:
+            if len(words) < 2:
+                break
+            value = words.pop(1)
+        found[name] = value
+        words.pop(0)
         while words and _CARGO_OPTION.fullmatch(words[0]):
             words.pop(0)
-    return ("cargo", *words)
+    return found, tuple(words)
+
+
+def _valued(word: str, valued: Iterable[str]) -> tuple[str, str | None] | None:
+    """`word` as one of the `valued` options and its value: `-C sub`'s (None: the next word's) or `-Csub`'s; None if
+    it is none of them. `--config=x` and `-Zx` are one word CARGO_OPTIONS reads."""
+    for name in valued:
+        if word == name:
+            return name, None
+        if len(name) == 2 and word[:2] == name and word[2:]:
+            return name, word[2:]
+    return None
+
+
+def _cargo_directory(command: Command, _: Context) -> list[Expansion] | None:
+    """`cargo -C sub test` runs `cargo test` in `sub`, as `cd sub && cargo test` does (#967)."""
+    argv = resolved(command)
+    if argv[:1] != ("cargo",):
+        return None
+    valued, words = _global_options(argv)
+    return [Launched(argv=("cargo", *words), directory=valued["-C"])] if "-C" in valued else None
+
+
+CARGO_DIRECTORY = CommandExpander(name="cargo -C", expand=_cargo_directory)
+
+
+def cargo_subcommand(command: Command, name: str) -> tuple[str, ...] | None:
+    """The subcommand `name` and its arguments, if `command` runs it (`cargo +nightly --locked fuzz run t`), else
+    None."""
+    argv = cargo_argv(resolved(command))
+    return argv[1:] if argv[:2] == ("cargo", name) else None
 
 
 def _cargo_package(text: str) -> bool:
@@ -127,9 +178,6 @@ _RUST_VERSION = r"(stable|beta|nightly|\d+\.\d+(?:\.\d+)?)"
 RUST_TOOLCHAINS = versions_axis("Rust toolchain", "Rust", RUST_LANGUAGE, compiled=True)
 
 
-CRATE_SETTINGS_FILES = frozenset({"Cargo.toml", "lib.rs", "main.rs"})
-
-
 CARGO_AUDIT_ACTIONS = tuple(
     Action(name=name, runs=lambda _inputs: (("cargo", "audit"),))
     for name in ("rustsec/audit-check", "actions-rust-lang/audit")
@@ -149,14 +197,7 @@ def _cargo_action(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
 CARGO_ACTION = Action(name="actions-rs/cargo", runs=_cargo_action)
 
 
-TARGET_DIRECTORY = BuildOutput(
-    languages=RUST_LANGUAGE,
-    name="the target directory",
-    globs=ignored_at_top_level("target"),
-    paths=directories("target"),
-    hint="consider ignoring /target",
-    artifacts=("/target/",),
-)
+TARGET_DIRECTORY = directory_output("target", languages=RUST_LANGUAGE, rooted=True, hint="consider ignoring /target")
 
 
 CARGO_LICENSE = declared_license_reader(

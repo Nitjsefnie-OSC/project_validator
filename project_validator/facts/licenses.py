@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from project_validator.facts import Fact, Origin
 from project_validator.facts.manifests import load_toml, nested
-from project_validator.facts.settings import SettingsReader
+from project_validator.facts.settings import SettingsReader, parsed_reader
 
 # A REUSE-style header (`SPDX-License-Identifier: MIT`) in a license file or a source.
 SPDX_IDENTIFIER = re.compile(r"SPDX-License-Identifier:\s*([^\n*]+?)\s*(?:\*/|-->)?\s*$", re.MULTILINE)
@@ -20,7 +20,8 @@ class LicenseFile(Fact):
 
     `note`: holds no license but says something about the license files beside it (CRAN's stub). `named`: licenses
     an unrecognised text names. `declaration`: names its licenses without their text (upstream #480). `preface`: the
-    project's own text comes before the license (upstream #595).
+    project's own text comes before the license (upstream #595). `based_on`: the license whose text it holds with a
+    further condition of its own (#789); it then holds no recognised license.
     """
 
     licenses: frozenset[str]
@@ -28,6 +29,15 @@ class LicenseFile(Fact):
     named: frozenset[str] = frozenset()
     declaration: bool = False
     preface: bool = False
+    based_on: str = ""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class OtherHolders(Fact):
+    """A source of the project's whose first lines name only copyright holders its root license files do not: maybe
+    another project's code, product until named vendored (#721)."""
+
+    holders: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -65,15 +75,11 @@ def declared_license_reader(
     """A reader of the SPDX license expression in manifests `files`; None when there is none or the file does not
     parse (its package manager reports that)."""
 
-    def read(path: str, text: str) -> Iterator[Fact]:
-        try:
-            expression = declared(text)
-        except ValueError:  # TOML and JSON errors are ValueErrors
-            return
+    def facts(path: str, expression: str | None) -> Iterator[Fact]:
         if expression:
             yield DeclaredLicense(origin=Origin(path=path), expression=expression, languages=languages)
 
-    return SettingsReader(name=name, files=files, read=read)
+    return parsed_reader(name=name, files=files, parse=declared, facts=facts)
 
 
 def toml_license(table: str) -> Callable[[str], str | None]:
@@ -92,6 +98,7 @@ __all__ = [
     "DeclaredLicense",
     "LicenseFile",
     "LicenseLink",
+    "OtherHolders",
     "ReadmeLicense",
     "VendoredLicenseFile",
     "declared_license_reader",

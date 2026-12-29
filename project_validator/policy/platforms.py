@@ -17,6 +17,7 @@ from project_validator.build_configurations import (
 )
 from project_validator.core import Result
 from project_validator.platforms import DEFAULT_VERSION
+from project_validator.policy import lifted
 from project_validator.questions import Answer
 from project_validator.questions.platforms import Platform, PlatformAnswer
 
@@ -95,9 +96,13 @@ def judge_matrix(answer: PlatformAnswer, *, allow_unknown: bool) -> Result:
 
     For an axis without OSes (a database's engine versions), two toolchains pass.
     """
-    del allow_unknown  # CI read only heuristically is noted, not unknown
     if answer.answer is Answer.NO:
         return Result.failed(NO_CI, _add_ci(f"runs on at least {_matrix(answer)}"))
+    # CI read only heuristically is noted; a job or matrix not read may add platforms (docs/rules.md section 1, rule 2).
+    return lifted(_covered(answer), answer.unread_jobs, "what CI covers", allow_unknown=allow_unknown)
+
+
+def _covered(answer: PlatformAnswer) -> Result:
     counted = _counted(platform for platform, _ in answer.platforms)
     operating_systems = {os for os, _ in counted}
     toolchains = {toolchain for _, toolchain in counted}
@@ -110,11 +115,11 @@ def judge_matrix(answer: PlatformAnswer, *, allow_unknown: bool) -> Result:
         else f"{found}, whatever the OS"
     )
     summary += _uncounted(answer, operating_systems)
-    details = (*answer.notes, *answer.jobs)
     if shortfalls := _shortfalls(answer, operating_systems, toolchains):
         hint = f"add to the CI matrix, so that it runs on {_matrix(answer)}"
-        return Result.failed(f"CI covers {summary}; expected {', '.join(shortfalls)}", hint, *details)
-    return Result.passed(f"CI covers {summary}", *details)
+        failed = Result.failed(f"CI covers {summary}; expected {', '.join(shortfalls)}", hint, *answer.jobs)
+        return failed.noted(*answer.notes)
+    return Result.passed(f"CI covers {summary}", *answer.jobs).noted(*answer.notes)
 
 
 def _shortfall(platform: Platform, configurations: frozenset[BuildConfiguration]) -> str | None:
@@ -167,15 +172,18 @@ def judge_build_types(answer: PlatformAnswer, *, allow_unknown: bool) -> Result:
     """Fail unless every platform builds Debug and Release; warn when a sanitizer runs in only one of an unoptimized
     and an optimized build, as each finds bugs the other misses; else pass. No sanitizer at all is for `sanitizers`
     to judge."""
-    del allow_unknown
     if answer.answer is Answer.NO:
         return Result.failed(NO_CI, _add_ci("builds Debug and Release"))
+    return lifted(_build_types(answer), answer.unknowns, "which build types CI builds", allow_unknown=allow_unknown)
+
+
+def _build_types(answer: PlatformAnswer) -> Result:
     combination, total = f"OS/{answer.axis.noun} combination", len(answer.platforms)
     each = f"{REQUIREMENT} on each OS and {answer.axis.noun} CI runs on"
     if not answer.platforms:
         message = f"no OS/{answer.axis.noun} combination found in what CI runs"
-        return Result.failed(
-            message, f"name the OS and the {answer.axis.noun} of each CI job, and {each}", *answer.notes
+        return Result.failed(message, f"name the OS and the {answer.axis.noun} of each CI job, and {each}").noted(
+            *answer.notes
         )
     sanitized = _sanitized(answer)
     notes = (*answer.notes, *_could_also(answer, sanitized))
@@ -185,7 +193,7 @@ def judge_build_types(answer: PlatformAnswer, *, allow_unknown: bool) -> Result:
     if shortfalls:
         do = "does" if len(shortfalls) == 1 else "do"
         message = f"{words.share(len(shortfalls), total, combination)} {do} not {REQUIREMENT}"
-        return Result.failed(message, *notes, *shortfalls, each)
+        return Result.failed(message, *shortfalls, each).noted(*notes)
     build = "builds" if total == 1 else "build"
     return _built(f"{words.every(total, combination)} {build} {DEBUG_AND_RELEASE}", sanitized, notes)
 
@@ -195,15 +203,14 @@ def _built(built: str, sanitized: dict[str, set[str]], notes: tuple[str, ...]) -
     if one_sided := _one_sided(sanitized):
         return Result.warned(
             f"{built}, but {'; '.join(one_sided)}",
-            *notes,
             "run each sanitizer in a Debug and in a Release build: optimization changes which bugs it can see",
-            held="rest",
-        )
+            cause="core-only",
+        ).noted(*notes)
     if not sanitized:
-        return Result.passed(built, *notes)
+        return Result.passed(built).noted(*notes)
     names = sorted(map(_shown, sanitized))
     each = "each run" if len(names) > 1 else "run" if names == [UNNAMED] else "runs"
-    return Result.passed(f"{built}; {' and '.join(names)} {each} in Debug and Release builds", *notes)
+    return Result.passed(f"{built}; {' and '.join(names)} {each} in Debug and Release builds").noted(*notes)
 
 
 __all__ = ["judge_build_types", "judge_matrix"]

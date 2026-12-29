@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from project_validator import policy_tables
 from project_validator.build_systems.cmake.conditions import LANGUAGE_NAMES
@@ -13,25 +13,25 @@ from project_validator.build_systems.cmake.settled import Build, job_definitions
 from project_validator.facts import ActionStep, Command, Facts, Setting, resolved
 from project_validator.facts.arguments import option_values, starts_with
 from project_validator.facts.conditions import OTHER
-from project_validator.facts.expansion import Action
+from project_validator.facts.expansion import Action, fixed_runs
 from project_validator.facts.fuzzing import FUZZ, LIBFUZZER_OPTION, RUNS, property_kinds
 from project_validator.facts.jobs import Job
 from project_validator.facts.testing import TestFile
-from project_validator.facts.tools import known_tools, within
+from project_validator.facts.tools import AFTER_MERGE, known_tools, within
 from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict, per_unit
 from project_validator.questions.fuzz_corpus import Corpus, OtherRun, corpus, fuzz_time, step_time
 from project_validator.questions.tooling import ToolAnswer, tool_answer
 
 CMAKE_LANGUAGES = frozenset(LANGUAGE_NAMES.values())
-# Actions that run a project's fuzzers in CI, for any language: ClusterFuzzLite and OSS-Fuzz's CIFuzz.
+# Actions that run a project's fuzzers in CI: ClusterFuzzLite and OSS-Fuzz's CIFuzz (`policy/fuzzing.toml`).
 FUZZING_RUNNERS = {
-    "google/clusterfuzzlite/actions/run_fuzzers": "ClusterFuzzLite",
-    "google/oss-fuzz/infra/cifuzz/actions/run_fuzzers": "CIFuzz",
+    runner["action"]: runner["name"]
+    for runner in (policy_tables.load("fuzzing")[name] for name in ("clusterfuzzlite", "oss-fuzz"))
 }
 # Their actions are known (upstream #478) and run no command another check reads: they build or run fuzzers in their
 # own image. Each run_fuzzers step counts as a fuzzing run.
 FUZZING_ACTIONS = tuple(
-    Action(name=f"{actions}/{step}", runs=lambda _inputs: ())
+    Action(name=f"{actions}/{step}", runs=fixed_runs())
     for actions in ("google/clusterfuzzlite/actions", "google/oss-fuzz/infra/cifuzz/actions")
     for step in ("build_fuzzers", "run_fuzzers")
 )
@@ -49,6 +49,10 @@ class FuzzAnswer:
     property_files: tuple[str, ...]
     other_runs: tuple[str, ...]
     corpus: Corpus = field(default_factory=Corpus)
+    # Fuzzing steps that cannot fail CI, with why: they run nothing that counts; and those whose language is not
+    # read, which may run the targets (#890).
+    advisory_runs: tuple[tuple[str, str], ...] = ()
+    unread_runs: tuple[str, ...] = ()
 
     @property
     def language(self) -> str:
@@ -62,7 +66,11 @@ class FuzzAnswer:
     def answer(self) -> Answer:
         if self.tools.answer is Answer.YES or (self.other_runs and self.tools.definitions()):
             return Answer.YES
-        return self.tools.answer
+        return Answer.UNKNOWN if self.tools.answer is Answer.NO and self.unread_runs else self.tools.answer
+
+    def advised(self) -> tuple[tuple[str, str], ...]:
+        """The fuzzers CI runs only where they cannot fail it, with why (see `judging.not_enforced`)."""
+        return (*self.tools.advised(), *self.advisory_runs)
 
     def tools_ran(self) -> tuple[str, ...]:
         """The fuzzer tools CI ran (other runs are not named)."""
@@ -174,25 +182,60 @@ def _builds(job: str, facts: Facts) -> Iterator[Build]:
     known."""
     for found in facts.where(Job, job=job):
         for compiler in found.compilers or (OTHER,):
-            yield Build(compiler=compiler, platform=found.os)
+            yield Build.of(compiler, found.os)
+
+
+_ACTION_LANGUAGES = policy_tables.load("fuzzing")["action_languages"]
+
+
+def _language_input(step: ActionStep) -> str:
+    """A ClusterFuzzLite or CIFuzz step's `language` input, as given or by default (policy/fuzzing.toml)."""
+    return str(step.inputs.get(_ACTION_LANGUAGES["input"], _ACTION_LANGUAGES["default"])).strip()
+
+
+def _fuzzes_language(step: ActionStep, language: str) -> bool:
+    """Whether a ClusterFuzzLite or CIFuzz step fuzzes `language`, by its `language` input."""
+    return language in _ACTION_LANGUAGES["languages"].get(_language_input(step).lower(), ())
+
+
+def _unread_languages(facts: Facts) -> tuple[str, ...]:
+    """The ClusterFuzzLite and CIFuzz steps whose `language` input is not read (`${{ inputs.lang }}`): any language's
+    fuzz targets may be theirs (#890)."""
+    return tuple(
+        dict.fromkeys(
+            f"{name} ({step.origin.path}): its language input {given} is not read"
+            for step in facts.of(ActionStep)
+            for action, name in FUZZING_RUNNERS.items()
+            if step.uses.startswith(action) and "${{" in (given := _language_input(step))
+        )
+    )
+
+
+def _actions(facts: Facts, language: str) -> Iterator[tuple[ActionStep, str]]:
+    """The ClusterFuzzLite and CIFuzz steps that fuzz `language`, each with its runner's name."""
+    for step in facts.of(ActionStep):
+        for action, name in FUZZING_RUNNERS.items():
+            if step.uses.startswith(action) and _fuzzes_language(step, language):
+                yield step, f"{name} ({step.origin.path})"
+
+
+def _gates(step: ActionStep) -> bool:
+    """Whether a step can fail CI: a schedule or another run after merge counts fully for fuzzing (docs/rules.md
+    section 5); `continue-on-error`, by hand or on a label does not (#890)."""
+    return not step.advisory or step.advisory.startswith(AFTER_MERGE)
 
 
 def _other(facts: Facts, unit: str, language: str) -> tuple[OtherRun, ...]:
-    """Fuzzer runs that are not tools, as written, each with how long it fuzzes: every ClusterFuzzLite or CIFuzz step
-    (any language), and, for a language CMake builds, `unit`'s CTest fuzz tests."""
-    found = (
-        OtherRun(name=f"{name} ({step.origin.path})", time=step_time(step))
-        for step in facts.of(ActionStep)
-        for action, name in FUZZING_RUNNERS.items()
-        if step.uses.startswith(action)
-    )
+    """Fuzzer runs that are not tools, as written, each with how long it fuzzes: the ClusterFuzzLite and CIFuzz steps
+    fuzzing `language` that can fail CI, and, for a language CMake builds, `unit`'s CTest fuzz tests."""
+    found = (OtherRun(name=name, time=step_time(step)) for step, name in _actions(facts, language) if _gates(step))
     ctest = _ctest_fuzz_tests(facts, unit) if language in CMAKE_LANGUAGES else ()
     return tuple({run.name: run for run in (*found, *ctest)}.values())
 
 
-def _other_runs(facts: Facts, unit: str, language: str) -> tuple[str, ...]:
-    """The names of the fuzzer runs that are not tools (see `_other`)."""
-    return tuple(run.name for run in _other(facts, unit, language))
+def _advisory(facts: Facts, language: str) -> tuple[tuple[str, str], ...]:
+    """The ClusterFuzzLite and CIFuzz steps fuzzing `language` that cannot fail CI, with why."""
+    return tuple(dict.fromkeys((name, step.advisory) for step, name in _actions(facts, language) if not _gates(step)))
 
 
 def _property_files(language: str, facts: Facts, unit: str) -> tuple[str, ...]:
@@ -217,7 +260,15 @@ def _answer(language: str, facts: Facts, unit: str, named: tuple[str, ...]) -> F
 
 
 def fuzzing(language: str, facts: Facts) -> LanguageAnswers[FuzzAnswer]:
-    return per_unit(language, facts, lambda unit, named: _answer(language, facts, unit, named))
+    advisory, unread = _advisory(facts, language), _unread_languages(facts)
+
+    def answer(unit: str, named: tuple[str, ...]) -> FuzzAnswer:
+        found = _answer(language, facts, unit, named)
+        # What a step whose language is not read may run is unknown, as for a command not read.
+        tools = replace(found.tools, unknowns=(*found.tools.unknowns, *unread))
+        return replace(found, tools=tools, advisory_runs=advisory, unread_runs=unread)
+
+    return per_unit(language, facts, answer)
 
 
 FUZZ_QUESTION = Question(

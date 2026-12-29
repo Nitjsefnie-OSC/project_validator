@@ -16,6 +16,7 @@ from pathlib import PurePosixPath
 from project_validator import gitignore
 from project_validator.components import known
 from project_validator.facts import Fact
+from project_validator.facts.paths import directory_of
 
 
 class Syntax(enum.StrEnum):
@@ -120,7 +121,7 @@ class BuildOutput:
     def _beside_sources(self, units: tuple[str, ...]) -> list[str]:
         """The output's paths beside each `source/` unit (see `separate_build`)."""
         return [
-            _placed(path, str(PurePosixPath(unit).parent))
+            _placed(path, directory_of(unit))
             for unit in units
             if PurePosixPath(unit).name == _SOURCE_DIRECTORY
             for path in self.separate_build
@@ -169,17 +170,21 @@ def directory_output(
     build_systems: frozenset[str] = frozenset(),
     also: tuple[str, ...] = (),
     artifacts: tuple[str, ...] = (),
+    rooted: bool = False,
+    name: str = "",
+    hint: str = "",
 ) -> BuildOutput:
     """The commonest build output: a top-level `directory` (`target`, `build`); `also` extends the hint and
-    `artifacts` the tracked-file patterns."""
+    `artifacts` the tracked-file patterns, after the directory itself (`/target/` when `rooted`). `name` and `hint`
+    replace the usual wording (#913)."""
     return BuildOutput(
-        name=f"the {directory} directory",
+        name=name or f"the {directory} directory",
         languages=languages,
         build_systems=build_systems,
         globs=ignored_at_top_level(re.escape(directory)),
         paths=directories(directory),
-        hint=f"consider ignoring {' and '.join((f'{directory}/', *also))}",
-        artifacts=(f"{directory}/", *artifacts),
+        hint=hint or f"consider ignoring {' and '.join((f'{directory}/', *also))}",
+        artifacts=(f"/{directory}/" if rooted else f"{directory}/", *artifacts),
     )
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from dataclasses import replace
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 from xml.etree import ElementTree
@@ -12,23 +13,34 @@ from project_validator.ecosystems.dotnet import (
     CSHARP,
     DOTNET_LANGUAGES,
     FSHARP,
+    MSBUILD_PROPERTY_OPTION,
     SETTINGS_FILES,
+    WARNING_LEVEL,
+    WARNING_LEVEL_OPTION,
     analyzers_off,
     builds_project,
     category_off,
+    code_style_off,
     msbuild_property,
+    only_warns,
+    projects_reached,
+    unresolved_level,
 )
 from project_validator.facts import Command, Facts, Setting, Unknown, resolved
 from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import option_values, starts_with
 from project_validator.facts.audit import audited, auditor
-from project_validator.facts.coverage import Granularity, coverage_tool, measured, reported
+from project_validator.facts.coverage import Gates, Granularity, coverage_tool, gated_on, measured, reported
 from project_validator.facts.expansion import joined
-from project_validator.facts.formatting import Enforcement, flagged, format_tool
+from project_validator.facts.formatting import FORMAT, Enforcement, flagged, format_tool
+from project_validator.facts.paths import directory_of
+from project_validator.facts.scopes import joined as joined_reach
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, file_reader, matched_settings, settings, xml_root
+from project_validator.facts.suppressions import Marker
 from project_validator.facts.testing import TestFile, TestFiles, test_runner, tested
-from project_validator.facts.tools import Definition, Run, defined_by, starts, unless_off
+from project_validator.facts.tools import Definition, Run, defined_by, provided, starts, unless_off
+from project_validator.text import braces
 from project_validator.tools.audits import multi_ecosystem_audits
 from project_validator.tools.editorconfig import EDITORCONFIG
 from project_validator.tools.limits import function_length_limiters
@@ -53,6 +65,40 @@ CSHARPIER = format_tool(
     can={Enforcement.CHECK: "csharpier check .", Enforcement.APPLY: "csharpier format ."},
     formats=flagged(("csharpier",), ("dotnet", "csharpier"), checks=("check", "--check")),
     style=defined_by(files=("CSharpier",)),
+)
+
+
+CODE_STYLE_IN_BUILD_NAME = "EnforceCodeStyleInBuild"
+_CODE_STYLE_OPTION = re.compile(rf"{MSBUILD_PROPERTY_OPTION}EnforceCodeStyleInBuild=true\b", re.IGNORECASE)
+
+
+def _checks_code_style(command: Command, facts: Facts) -> Run | None:
+    """A build checking the .editorconfig code style, IDE0055's formatting among it, in the projects
+    EnforceCodeStyleInBuild true reaches (docs/rules.md section 2: it is code-formatting; #870)."""
+    if not builds_project(command):
+        return None
+    if any(_CODE_STYLE_OPTION.search(word) for word in resolved(command)):
+        read, reached = [], None
+    else:
+        read = [
+            found
+            for found in facts.settings("MSBuild")
+            if found.key == "EnforceCodeStyleInBuild" and str(found.value).strip().lower() == "true"
+        ]
+        if not read:
+            return None
+        reached = joined_reach(projects_reached(found.path, facts) for found in read)
+    warns = only_warns(CODE_STYLE_IN_BUILD_NAME, command, facts, reached)
+    return replace(provided(FORMAT, Enforcement.CHECK, read=read), reached=reached, advisory=warns)
+
+
+CODE_STYLE_IN_BUILD = format_tool(
+    name=CODE_STYLE_IN_BUILD_NAME,
+    languages=frozenset({CSHARP}),
+    can={Enforcement.CHECK: "dotnet build with <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>"},
+    formats=unless_off(_checks_code_style, code_style_off),
+    style=defined_by(files=(EDITORCONFIG.name,)),
+    reads=("MSBuild",),
 )
 
 
@@ -119,6 +165,22 @@ _REFERENCE = re.compile(r"""<(?:Global)?PackageReference\s+(?:Include|Update)\s*
 _FRIENDLY_NAME = re.compile(r"""friendlyName\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
 
 
+def _read_msbuild_files(path: str, text: str) -> Iterator[Setting | Unknown]:
+    """An MSBuild file's settings; a warning level it does not resolve is also an unknown (#870)."""
+    found = list(_read_msbuild_properties(path, text))
+    yield from found
+    for level in (setting for setting in found if isinstance(setting, Setting) and setting.key == WARNING_LEVEL):
+        yield from unresolved_level(f"the warning level in {path}", level.value, level.origin)
+
+
+def _given_levels(command: Command) -> Iterator[Unknown]:
+    """A warning level a build's command line gives that the reader does not resolve (`-p:WarningLevel=$LEVEL`)."""
+    if builds_project(command):
+        for word in resolved(command):
+            for found in WARNING_LEVEL_OPTION.finditer(word):
+                yield from unresolved_level("the warning level on a CI build's command line", found[1], command.origin)
+
+
 def _read_msbuild_properties(path: str, text: str) -> Iterator[Setting]:
     """An MSBuild file's properties, package references and SDKs; matched by regex if it does not parse."""
     root = xml_root("MSBuild", path, text)
@@ -165,7 +227,9 @@ def _named_run_settings(command: Command) -> list[str]:
     return [joined(command.directory, path) for path in option_values(argv, "--settings", "-s")]
 
 
-MSBUILD_PROPERTIES = SettingsReader(name="MSBuild", files=SETTINGS_FILES, read=_read_msbuild_properties)
+MSBUILD_PROPERTIES = SettingsReader(
+    name="MSBuild", files=SETTINGS_FILES, read=_read_msbuild_files, given_by=_given_levels
+)
 
 
 RUN_SETTINGS = SettingsReader(
@@ -175,34 +239,88 @@ RUN_SETTINGS = SettingsReader(
 
 def _relative(setting: Setting) -> str:
     """A setting's path, made relative to the project (MSBuild paths are relative to their file)."""
-    directory = str(PurePosixPath(setting.path).parent)
-    return joined(directory, str(setting.value).replace("\\", "/").removeprefix("./"))
+    directory = directory_of(setting.path)
+    return joined(directory, str(setting.value).replace("\\", "/"))
+
+
+# coverlet's threshold types (#921), each on the granularity it gates: a method's coverage is no finer than lines.
+_THRESHOLD_TYPES = {"line": Granularity.LINE, "branch": Granularity.BRANCH, "method": Granularity.LINE}
+_PROPERTY = re.compile(rf"{MSBUILD_PROPERTY_OPTION}(.+)", re.IGNORECASE)
+# MSBuild's escape of a comma, in either case.
+_COMMA = re.compile("%2c", re.IGNORECASE)
+_PAIR = re.compile(r"""\s*(\w+)=["']?(.+?)["']?""")
+
+
+def _command_properties(argv: tuple[str, ...]) -> dict[str, str]:
+    """The MSBuild properties a command line sets (`-p:Name=Value;Other=Value`), by lower-case name (`%2C`: comma)."""
+    pairs = (pair for word in argv if (found := _PROPERTY.fullmatch(word)) for pair in found[1].split(";"))
+    return {found[1].lower(): _COMMA.sub(",", found[2]) for found in map(_PAIR.fullmatch, pairs) if found}
+
+
+def _coverlet_gates(threshold: str, types: str | None) -> Gates:
+    """What coverlet's `threshold` (one value, or one per type) gates for its threshold `types` (all by default)."""
+    kinds = [kind.strip().lower() for kind in (types or ",".join(_THRESHOLD_TYPES)).split(",")]
+    values = [value.strip() for value in threshold.split(",") if threshold]
+    values = [values[0]] * len(kinds) if len(values) == 1 else values
+    paired = ((kind, values[index]) for index, kind in enumerate(kinds) if index < len(values))
+    return gated_on(
+        (_THRESHOLD_TYPES[kind], f"{kind}: {value}", value) for kind, value in paired if kind in _THRESHOLD_TYPES
+    )
+
+
+def _msbuild_gates(argv: tuple[str, ...], facts: Facts) -> tuple[Gates, list[Setting]]:
+    """coverlet.msbuild's `Threshold` and `ThresholdType`: on the command line, or else the project's (read)."""
+    given = _command_properties(argv)
+    names = ("threshold", "thresholdtype")
+    project = {setting.key.lower(): setting for setting in reversed(facts.where(Setting, tool="MSBuild"))}
+    read = [project[name] for name in names if name in project and name not in given]
+    values = {setting.key.lower(): str(setting.value) for setting in read} | given
+    return _coverlet_gates(values.get("threshold", ""), values.get("thresholdtype")), read
 
 
 def _coverlet(command: Command, facts: Facts) -> Run | None:
     """coverlet: its data collector (`--collect` or .runsettings), MSBuild `CollectCoverage=true`, or its console
-    tool."""
-    if starts_with(resolved(command), ("coverlet",)):
-        return reported(Granularity.LINE, Granularity.BRANCH)
+    tool; the latter two fail below a threshold, the collector takes none."""
+    words = resolved(command)
+    if starts_with(words, ("coverlet",)):
+        return _coverlet_console(words)
     if (argv := _dotnet_test(command)) is None:
         return None
     collectors = [*option_values(argv, "--collect"), *(word[10:] for word in argv if word.startswith("--collect:"))]
     if any(collector.strip("\"'").lower() == "xplat code coverage" for collector in collectors):
         return measured(Granularity.LINE, Granularity.BRANCH)
+    (gated, ungated, unread), thresholds = _msbuild_gates(argv, facts)
     if _COLLECT_COVERAGE.search(" ".join(argv)):
-        return reported(Granularity.LINE, Granularity.BRANCH)
-    read = [
+        return reported(
+            Granularity.LINE, Granularity.BRANCH, gated=gated, read=thresholds, ungated=ungated, unread=unread
+        )
+    project = [
         setting
         for setting in facts.where(Setting, tool="MSBuild", key="CollectCoverage")
         if str(setting.value).lower() == "true"
     ]
+    added = _run_settings_collectors(command, facts)
+    if project:  # coverlet.msbuild, set in the project
+        read = [*project, *thresholds, *added]
+        return measured(Granularity.LINE, Granularity.BRANCH, gated=gated, read=read, ungated=ungated, unread=unread)
+    return measured(Granularity.LINE, Granularity.BRANCH, read=added) if added else None
+
+
+def _coverlet_console(words: tuple[str, ...]) -> Run:
+    """The `coverlet` tool: `--threshold` gates its `--threshold-type`s (all by default)."""
+    threshold = (option_values(words, "--threshold") or [""])[-1]
+    gated, ungated, unread = _coverlet_gates(threshold, ",".join(option_values(words, "--threshold-type")))
+    return reported(Granularity.LINE, Granularity.BRANCH, gated=gated, ungated=ungated, unread=unread)
+
+
+def _run_settings_collectors(command: Command, facts: Facts) -> list[Setting]:
+    """coverlet's collector, added by the .runsettings a test run reads (named, or by `RunSettingsFilePath`)."""
     named = [_relative(setting) for setting in facts.where(Setting, tool="MSBuild", key="RunSettingsFilePath")]
-    read += [
+    return [
         setting
         for setting in facts.settings("VSTest", paths=[*_named_run_settings(command), *named])
         if str(setting.value).lower() == "xplat code coverage"
     ]
-    return measured(Granularity.LINE, Granularity.BRANCH, read=read) if read else None
 
 
 def _microsoft_coverage(command: Command, _: Facts) -> Run | None:
@@ -223,6 +341,10 @@ COVERLET = coverage_tool(
     },
     measures=_coverlet,
     reads=("MSBuild", "VSTest"),
+    gates={
+        Granularity.LINE: "coverlet.msbuild's Threshold (/p:Threshold=80), or coverlet --threshold",
+        Granularity.BRANCH: "coverlet.msbuild's Threshold with ThresholdType branch (the default types include it)",
+    },
 )
 
 
@@ -280,12 +402,12 @@ ANALYZER_CONFIGURATION = (".editorconfig", ".globalconfig")
 _SECURITY_SEVERITY = re.compile(r"\bdotnet_analyzer_diagnostic\.category-Security\.severity\s*=\s*(warning|error)\b")
 
 
-# The severity of all analyzer diagnostics, or of one category.
+# The severity of all analyzer diagnostics, of one category, or of one rule (`dotnet_diagnostic.RCS1001.severity`).
 _ANALYZER_SEVERITY = re.compile(
-    r"^\s*(dotnet_analyzer_diagnostic\.(?:category-[\w-]+\.)?severity)\s*=\s*([\w-]+)", re.IGNORECASE
+    r"^\s*(dotnet_(?:analyzer_diagnostic\.(?:category-[\w-]+\.)?|diagnostic\.\w+\.)severity)\s*=\s*([\w-]+)",
+    re.IGNORECASE,
 )
 _SECTION = re.compile(r"^\s*\[(.*)\]\s*$")
-_BRACES = re.compile(r"\{([^{}]*)\}")
 
 
 def _analyzer_settings(path: str, text: str) -> Iterator[Setting]:
@@ -302,16 +424,8 @@ def _analyzer_settings(path: str, text: str) -> Iterator[Setting]:
 
 def _every_csharp_file(section: str) -> bool:
     """Whether an .editorconfig section matches every C# file below it, not one folder's (`[tests/**.cs]`)."""
-    pattern = section.replace("**/", "").replace("**", "*")
-    return any("/" not in name and fnmatchcase("Program.cs", name) for name in _alternatives(pattern))
-
-
-def _alternatives(pattern: str) -> list[str]:
-    """A glob's brace alternatives expanded (`*.{cs,vb}`: `*.cs` and `*.vb`)."""
-    found = _BRACES.search(pattern)
-    if found is None:
-        return [pattern]
-    return [pattern[: found.start()] + one + pattern[found.end() :] for one in found[1].split(",")]
+    # fnmatch reads `**` as `*`, and a pattern naming a folder matches no bare file name.
+    return any(fnmatchcase("Program.cs", name) for name in braces(section.replace("**/", "")))
 
 
 ANALYZER_SETTINGS = SettingsReader(name="analyzer configuration", files=ANALYZER_CONFIGURATION, read=_analyzer_settings)
@@ -356,4 +470,13 @@ FSHARPLINT = analyzer(
     analyses=lambda command, _facts: (
         analysed() if command.argv[:2] in (("fsharplint", "lint"), ("dotnet", "fsharplint")) else None
     ),
+)
+
+
+# C#'s `#pragma warning disable CS0168, CS0219`: the codes are the compiler's (and its analyzers'); none is every
+# warning to the end of the file (#821).
+PRAGMA_WARNING_DISABLE = Marker(
+    tool="compiler",
+    languages=frozenset({CSHARP}),
+    pattern=re.compile(r"#\s*pragma\s+warning\s+disable\b(?P<codes>[^/\n]*)(?://(?P<reason>[^\n]*))?"),
 )

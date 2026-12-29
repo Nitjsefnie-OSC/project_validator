@@ -103,7 +103,7 @@
           "push"
         ],
         "forks": true,
-        "jobs": 9,
+        "jobs": 7,
         "oses": [
           "linux",
           "macos",
@@ -112,31 +112,20 @@
       },
       "group": "CI",
       "subject": "the CI",
-      "text": "runs on pull_request, push; pull requests from forks run it; 9 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
+      "text": "runs on pull_request, push; pull requests from forks run it; 7 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
     },
     {
       "data": {
-        "how": "typos (or codespell)"
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": [
+          "Codecov"
+        ]
       },
-      "group": "You could also use",
-      "subject": "spelling in code and comments",
-      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
-    },
-    {
-      "data": {
-        "how": "reuse lint"
-      },
-      "group": "You could also use",
-      "subject": "licence and copyright headers",
-      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
-    },
-    {
-      "data": {
-        "how": "gitlint (or commitlint)"
-      },
-      "group": "You could also use",
-      "subject": "commit message lint",
-      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions; quality: Codecov"
     }
   ],
   "answers": {
@@ -220,7 +209,9 @@
           {
             "answer": "yes",
             "committed": [],
+            "inside": 0,
             "language": "Java",
+            "tracked": 15,
             "unit": "."
           }
         ]
@@ -242,6 +233,32 @@
     ],
     "compiler-warnings": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "-Xlint": [
+                    "pom.xml"
+                  ],
+                  "-Xlint:all": [
+                    "pom.xml"
+                  ]
+                },
+                "missing": []
+              }
+            ],
+            "language": "Java",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "compiler-warnings",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -251,6 +268,9 @@
               {
                 "compiler": null,
                 "found": {
+                  "-Xlint": [
+                    "pom.xml"
+                  ],
                   "-Xlint:all": [
                     "pom.xml"
                   ]
@@ -268,6 +288,66 @@
     ],
     "copy-paste-detection": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "CCFinderX": {
+                "can": {
+                  "detected": "CCFinderX"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Duplo": {
+                "can": {
+                  "detected": "Duplo"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Simian": {
+                "can": {
+                  "detected": "Simian"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Java",
+            "level": "detected",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -331,16 +411,17 @@
     ],
     "coverage": [
       {
-        "auxiliary": {},
-        "language": "Java",
-        "units": [
+        "apart": [
           {
             "branch": {
               "answer": "yes",
               "gated": [
                 "JaCoCo"
               ],
-              "gates": {},
+              "gates": {
+                "JaCoCo": "jacoco:check or jacocoTestCoverageVerification with a BRANCH limit",
+                "Kover": "koverVerify with a BRANCH bound"
+              },
               "known": [
                 "jacoco:report or jacocoTestReport",
                 "koverXmlReport"
@@ -359,7 +440,91 @@
               "gated": [
                 "JaCoCo"
               ],
+              "gates": {
+                "JaCoCo": "jacoco:check or jacocoTestCoverageVerification with a limit",
+                "Kover": "koverVerify with a bound"
+              },
+              "known": [
+                "jacoco:report or jacocoTestReport",
+                "koverXmlReport"
+              ],
+              "reported": [
+                "JaCoCo"
+              ],
+              "rung": "gated",
+              "tools": [
+                "JaCoCo"
+              ]
+            },
+            "named": [
+              "only in test code"
+            ],
+            "path": {
+              "answer": "impossible",
+              "gated": [],
               "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "region": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "statement": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
+        "auxiliary": {},
+        "language": "Java",
+        "units": [
+          {
+            "branch": {
+              "answer": "yes",
+              "gated": [
+                "JaCoCo"
+              ],
+              "gates": {
+                "JaCoCo": "jacoco:check or jacocoTestCoverageVerification with a BRANCH limit",
+                "Kover": "koverVerify with a BRANCH bound"
+              },
+              "known": [
+                "jacoco:report or jacocoTestReport",
+                "koverXmlReport"
+              ],
+              "reported": [
+                "JaCoCo"
+              ],
+              "rung": "gated",
+              "tools": [
+                "JaCoCo"
+              ]
+            },
+            "language": "Java",
+            "line": {
+              "answer": "yes",
+              "gated": [
+                "JaCoCo"
+              ],
+              "gates": {
+                "JaCoCo": "jacoco:check or jacocoTestCoverageVerification with a limit",
+                "Kover": "koverVerify with a bound"
+              },
               "known": [
                 "jacoco:report or jacocoTestReport",
                 "koverXmlReport"
@@ -407,6 +572,75 @@
     ],
     "dependency-audit": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "GitLab Dependency Scanning": {
+                "can": {
+                  "runs": "GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "OWASP dependency-check": {
+                "can": {
+                  "runs": "OWASP dependency-check (dependency-check:check, or gradle dependencyCheckAnalyze)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "dependency review": {
+                "can": {
+                  "runs": "actions/dependency-review-action"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "osv-scanner": {
+                "can": {
+                  "runs": "osv-scanner"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "snyk": {
+                "can": {
+                  "runs": "snyk test"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "trivy": {
+                "can": {
+                  "runs": "trivy fs"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Java",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "OWASP dependency-check": {
+                "levels": [
+                  "runs"
+                ],
+                "read": [
+                  "pom.xml"
+                ]
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -547,6 +781,69 @@
     ],
     "formatting": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "Spotless": [
+                "pom.xml"
+              ]
+            },
+            "known": {
+              "Spotless": {
+                "can": {
+                  "apply": "spotless:apply",
+                  "check": "mvn spotless:check or gradle spotlessCheck"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Spring Java Format": {
+                "can": {
+                  "apply": "",
+                  "check": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "fmt-maven-plugin": {
+                "can": {
+                  "apply": "mvn fmt:format",
+                  "check": "mvn fmt:check"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "google-java-format": {
+                "can": {
+                  "apply": "google-java-format --replace",
+                  "check": "google-java-format --set-exit-if-changed"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Java",
+            "level": "check",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "Spotless": {
+                "levels": [
+                  "check"
+                ],
+                "read": [
+                  "pom.xml"
+                ]
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -613,6 +910,46 @@
     ],
     "function-limits": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "Checkstyle's MethodLength": {
+                "can": {
+                  "limits": "Checkstyle with its MethodLength check"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "lizard": {
+                "can": {
+                  "limits": "lizard --length 30"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Java",
+            "level": "limits",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "lizard": {
+                "levels": [
+                  "limits",
+                  "measures"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -735,6 +1072,23 @@
     ],
     "link-check": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Java",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -755,6 +1109,23 @@
     ],
     "migration-safety": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Java",
+            "level": "linted",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -775,6 +1146,45 @@
     ],
     "mutation-testing": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "PIT": [
+                "pom.xml"
+              ]
+            },
+            "known": {
+              "PIT": {
+                "can": {
+                  "incremental": "pitest:scmMutationCoverage",
+                  "runs": "pitest:mutationCoverage or the pitest Gradle task"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Java",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "PIT": {
+                "levels": [
+                  "runs"
+                ],
+                "read": [
+                  "pom.xml"
+                ]
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -878,6 +1288,23 @@
     ],
     "schema-compatibility": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Java",
+            "level": "breaking",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -899,6 +1326,23 @@
     "schema-declared": [],
     "schema-examples": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Java",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -919,6 +1363,23 @@
     ],
     "schema-validation": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Java",
+            "level": "validates",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -956,6 +1417,75 @@
     ],
     "security-scanning": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "CodeQL": {
+                "can": {
+                  "scans": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "DevSkim": {
+                "can": {
+                  "scans": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Find Security Bugs": {
+                "can": {
+                  "scans": "Find Security Bugs (the findsecbugs-plugin of SpotBugs)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "GitLab SAST": {
+                "can": {
+                  "scans": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "PMD security rules": {
+                "can": {
+                  "scans": "PMD with category/java/security.xml"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "semgrep": {
+                "can": {
+                  "scans": "semgrep ci"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Java",
+            "level": "scans",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "Find Security Bugs": {
+                "levels": [
+                  "scans"
+                ],
+                "read": [
+                  "pom.xml"
+                ]
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -1028,6 +1558,65 @@
     ],
     "static-analysis": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "SpotBugs": [
+                "pom.xml"
+              ]
+            },
+            "known": {
+              "Checkstyle": {
+                "can": {
+                  "checks": "Checkstyle (maven-checkstyle-plugin bound to check, or Gradle's checkstyle plugin)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Error Prone": {
+                "can": {
+                  "checks": "Error Prone (a compiler plugin, run by every build)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "PMD": {
+                "can": {
+                  "checks": "PMD (maven-pmd-plugin bound to check, or Gradle's pmd plugin)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "SpotBugs": {
+                "can": {
+                  "checks": "SpotBugs (spotbugs-maven-plugin bound to check, or the com.github.spotbugs Gradle plugin)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Java",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "SpotBugs": {
+                "levels": [
+                  "checks"
+                ],
+                "read": [
+                  "pom.xml"
+                ]
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -1090,6 +1679,42 @@
     ],
     "tests": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "mvn test or gradle test": [
+                "src/test/java/com/example/AppTest.java"
+              ]
+            },
+            "known": {
+              "mvn test or gradle test": {
+                "can": {
+                  "runs": "mvn test or gradle test"
+                },
+                "needs_definition": true,
+                "required": false
+              }
+            },
+            "language": "Java",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "mvn test or gradle test": {
+                "levels": [
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -1136,6 +1761,23 @@
     ],
     "type-checking": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Java",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -1174,6 +1816,32 @@
     ],
     "warnings-as-errors": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "-Werror": [
+                    "pom.xml"
+                  ]
+                },
+                "missing": [
+                  "failOnWarning",
+                  "allWarningsAsErrors"
+                ]
+              }
+            ],
+            "language": "Java",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "warnings-as-errors",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Java",
         "units": [
@@ -1227,9 +1895,7 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -1249,6 +1915,144 @@
       }
     ]
   },
+  "notes": [
+    {
+      "check": "ci-build-types",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Java",
+      "unit": null
+    },
+    {
+      "check": "compile-commands",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Java",
+      "unit": null
+    },
+    {
+      "check": "compiler-extensions",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Java",
+      "unit": null
+    },
+    {
+      "check": "file-soundness",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "the project holds no binary or asset files (images, PDFs, fonts, media, archives)",
+      "unit": null
+    },
+    {
+      "check": "hardening",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Java",
+      "unit": null
+    },
+    {
+      "check": "link-check",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Java",
+      "unit": null
+    },
+    {
+      "check": "migration-safety",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Java",
+      "unit": null
+    },
+    {
+      "check": "out-of-source-build",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Java",
+      "unit": null
+    },
+    {
+      "check": "sanitizers",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Java",
+      "unit": null
+    },
+    {
+      "check": "schema-compatibility",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Java",
+      "unit": null
+    },
+    {
+      "check": "schema-declared",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Java",
+      "unit": null
+    },
+    {
+      "check": "schema-examples",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Java",
+      "unit": null
+    },
+    {
+      "check": "top-level-guard",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Java",
+      "unit": null
+    },
+    {
+      "check": "type-checking",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to Java",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (spelling in code and comments): typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (licence and copyright headers): reuse lint: every file says its licence and copyright, so reusing a file keeps its terms",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (commit message lint): gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on",
+      "unit": null
+    }
+  ],
   "results": {
     "action-pinning": {
       "details": [],
@@ -1302,7 +2106,7 @@
     },
     "compiler-warnings": {
       "details": [],
-      "message": "strict JVM compiler warnings are enabled: -Xlint:all",
+      "message": "strict JVM compiler warnings are enabled: -Xlint, -Xlint:all",
       "status": "PASS"
     },
     "copy-paste-detection": {
@@ -1317,7 +2121,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "XML: 1 XML file parses, and CI reads it with mvn; YAML: 6 YAML files parse, and CI checks them with check-jsonschema",
+      "message": "XML: 1 XML file parses, and CI reads it with mvn; YAML: 6 YAML files parse, and CI reads them with GitHub Actions, check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -1332,8 +2136,7 @@
     },
     "dependency-updates": {
       "details": [
-        "packages: .github/dependabot.yml",
-        "GitHub Actions: .github/dependabot.yml"
+        "GitHub Actions and packages: .github/dependabot.yml"
       ],
       "message": "packages: the dependencies are updated by Dependabot (maven); GitHub Actions: the references are updated by Dependabot (github-actions)",
       "status": "PASS"
@@ -1455,11 +2258,6 @@
     "static-analysis": {
       "details": [],
       "message": "SpotBugs (pom.xml) runs",
-      "status": "PASS"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
       "status": "PASS"
     },
     "tests-run": {

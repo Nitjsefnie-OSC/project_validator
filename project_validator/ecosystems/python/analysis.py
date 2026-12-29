@@ -10,19 +10,36 @@ from pathlib import PurePosixPath
 from project_validator import policy_tables
 from project_validator.core import Detail
 from project_validator.facts import Command, Fact, Facts, Setting, resolved
-from project_validator.facts.analysis import Strictness, analysed, analyzer, type_checked, type_checker
+from project_validator.facts.analysis import Strictness, analysed, analyzer, lints, type_checked, type_checker, unkept
 from project_validator.facts.arguments import has_option, program
 from project_validator.facts.expansion import Action, from_hook
-from project_validator.facts.settings import Read, SettingsReader, ini_settings, json_settings, toml_settings
-from project_validator.facts.suppressions import GLOBAL, Disabler, Marker, keyed, listed
-from project_validator.facts.tools import ANCHORED, BY_SETTINGS, REGEX, Run, Scoping, defined_by, starts, unless_off
+from project_validator.facts.settings import (
+    Read,
+    SettingsReader,
+    ini_settings,
+    json_settings,
+    switched_on,
+    toml_settings,
+)
+from project_validator.facts.suppressions import GLOBAL, Disabler, Marker, formatter_marker, keyed, listed
+from project_validator.facts.tools import (
+    ANCHORED,
+    BY_SETTINGS,
+    FIXES_ONLY,
+    REGEX,
+    Run,
+    Scoping,
+    defined_by,
+    settings_read,
+    starts,
+    unless_off,
+)
 from project_validator.tools.limits import function_length_limiters
 
 PYTHON = frozenset({"Python"})
-_TRUE = frozenset({"true", "1", "yes", "on"})
 
 
-def _reads(tool: str, *, tables: tuple[str, ...] = (), section: str | None = None) -> Read:
+def python_settings(tool: str, *, tables: tuple[str, ...] = (), section: str | None = None) -> Read:
     """`tool`'s settings: pyproject.toml `[tool.<table>]`, an INI `section` (None: every section), or its own file."""
 
     def read(path: str, text: str) -> Iterable[Fact]:
@@ -42,15 +59,15 @@ def _reads(tool: str, *, tables: tuple[str, ...] = (), section: str | None = Non
 
 
 PYLINT_SETTINGS = SettingsReader(
-    name="pylint", files=(".pylintrc", "pylintrc", "pyproject.toml"), read=_reads("pylint", tables=("pylint",))
+    name="pylint", files=(".pylintrc", "pylintrc", "pyproject.toml"), read=python_settings("pylint", tables=("pylint",))
 )
 FLAKE8_SETTINGS = SettingsReader(
-    name="flake8", files=(".flake8", "setup.cfg", "tox.ini"), read=_reads("flake8", section="flake8")
+    name="flake8", files=(".flake8", "setup.cfg", "tox.ini"), read=python_settings("flake8", section="flake8")
 )
 MYPY_SETTINGS = SettingsReader(
     name="mypy",
     files=("mypy.ini", ".mypy.ini", "setup.cfg", "pyproject.toml"),
-    read=_reads("mypy", tables=("mypy",), section="mypy"),
+    read=python_settings("mypy", tables=("mypy",), section="mypy"),
 )
 MYPY_SCOPE = Scoping(tools=("mypy",), settings="mypy", excludes=("exclude",), how=REGEX, single=True)
 MYPY_FILES = Scoping(tools=("mypy",), settings="mypy", includes=("files",), how=ANCHORED, single=True)
@@ -97,14 +114,21 @@ def _mypy_disabled(setting: Setting) -> Iterator[tuple[str, str]]:
     """mypy's disabled error codes, and `ignore_errors` (all of them)."""
     if setting.key == "disable_error_code":
         yield from ((code, GLOBAL) for code in listed(setting.value))
-    elif setting.key == "ignore_errors" and str(setting.value).lower() == "true":
+    elif setting.key == "ignore_errors" and switched_on(setting):
         yield "ignore_errors", GLOBAL
 
 
 MYPY_DISABLED = Disabler(tool="mypy", settings="mypy", disabled=_mypy_disabled)
-_NOQA = re.compile(r"#\s*noqa(?::\s*(?P<codes>[A-Z]+\d*(?:\s*,\s*[A-Z]+\d*)*))?(?P<reason>[^\n]*)")
-NOQA_RUFF = Marker(tool="ruff check", languages=PYTHON, pattern=_NOQA)
-NOQA_FLAKE8 = Marker(tool="flake8", languages=PYTHON, pattern=_NOQA)
+# flake8 and ruff read `noqa` in any case (#904).
+_NOQA = re.compile(r"#\s*(?i:noqa)(?::\s*(?P<codes>[A-Z]+\d*(?:\s*,\s*[A-Z]+\d*)*))?(?P<reason>[^\n]*)")
+# A whole file's `# flake8: noqa`, which ruff reads too, as it does its own; one naming codes is no blanket.
+_FLAKE8_FILE = r"(?im)^#\s*flake8[:=]\s*noqa\s*$"
+NOQA_RUFF = Marker(
+    tool="ruff check", languages=PYTHON, pattern=_NOQA, blanket=re.compile(r"(?im)^#\s*(?:ruff|flake8):\s*noqa\s*$")
+)
+# black's markers, which ruff format obeys too (`policy/suppression_checks.toml`): comments on lines of their own.
+FMT_OFF = formatter_marker("black", PYTHON, "Python", switches=(r"^\s*#\s*fmt:\s*off\b", r"^\s*#\s*fmt:\s*on\b"))
+NOQA_FLAKE8 = Marker(tool="flake8", languages=PYTHON, pattern=_NOQA, blanket=re.compile(_FLAKE8_FILE))
 TYPE_IGNORE = Marker(
     tool="mypy",
     languages=PYTHON,
@@ -114,18 +138,19 @@ TYPE_IGNORE = Marker(
 PYLINT_DISABLE = Marker(
     tool="pylint",
     languages=PYTHON,
-    pattern=re.compile(r"#\s*pylint:\s*disable=(?P<codes>[\w,-]+)(?P<reason>[^\n]*)"),
+    # `disable` or `disable-next`, spaces allowed around `=` and after commas (#904).
+    pattern=re.compile(r"#\s*pylint:\s*disable(?:-next)?\s*=\s*(?P<codes>[\w-]+(?:\s*,\s*[\w-]+)*)(?P<reason>[^\n]*)"),
     blanket=re.compile(r"(?m)^#\s*pylint:\s*skip-file"),
 )
 PYRIGHT_SETTINGS = SettingsReader(
     name="pyright",
     files=("pyrightconfig.json", "pyproject.toml"),
-    read=_reads("pyright", tables=("pyright", "basedpyright")),
+    read=python_settings("pyright", tables=("pyright", "basedpyright")),
 )
 PYREFLY_SETTINGS = SettingsReader(
-    name="pyrefly", files=("pyrefly.toml", "pyproject.toml"), read=_reads("pyrefly", tables=("pyrefly",))
+    name="pyrefly", files=("pyrefly.toml", "pyproject.toml"), read=python_settings("pyrefly", tables=("pyrefly",))
 )
-TY_SETTINGS = SettingsReader(name="ty", files=("ty.toml", "pyproject.toml"), read=_reads("ty", tables=("ty",)))
+TY_SETTINGS = SettingsReader(name="ty", files=("ty.toml", "pyproject.toml"), read=python_settings("ty", tables=("ty",)))
 
 
 def _programs(*names: str, subcommand: str | None = None) -> Callable[[Command], bool]:
@@ -133,11 +158,7 @@ def _programs(*names: str, subcommand: str | None = None) -> Callable[[Command],
     return starts(*((name,) if subcommand is None else (name, subcommand) for name in names))
 
 
-def _analyses(runs: Callable[[Command], bool]) -> Callable[[Command, Facts], Run | None]:
-    return lambda command, _facts: analysed() if runs(command) else None
-
-
-def _ruff_check(command: Command) -> bool:
+def ruff_check(command: Command) -> bool:
     """`ruff check`, and ruff's lint hooks (`ruff`, `ruff-check`); `ruff-format` only formats."""
     argv = resolved(command)
     if program(argv) == "ruff-check":
@@ -145,11 +166,28 @@ def _ruff_check(command: Command) -> bool:
     return program(argv) == "ruff" and (argv[1:2] == ("check",) or (from_hook(command) and argv[1:2] != ("format",)))
 
 
+def ruff_fixes(command: Command, facts: Facts) -> str:
+    """Why a ruff check run is weaker for its fixes: `--fix-only` reports nothing it leaves; `--fix`, or `fix = true`
+    in the settings it reads, unless `--exit-non-zero-on-fix` fails on them or they are kept (see `unkept`); ""
+    otherwise."""
+    argv = resolved(command)
+    if has_option(argv, "--fix-only"):
+        return FIXES_ONLY
+    if has_option(argv, "--exit-non-zero-on-fix", "--no-fix"):
+        return ""
+    configured = any(setting.value is True for setting in settings_read("ruff", command, facts) if setting.key == "fix")
+    return unkept(command, facts) if configured or has_option(argv, "--fix") else ""
+
+
+def _ruff_check(command: Command, facts: Facts) -> Run | None:
+    return analysed(advisory=ruff_fixes(command, facts)) if ruff_check(command) else None
+
+
 RUFF_CHECK = analyzer(
     name="ruff check",
     languages=PYTHON,
     how="ruff check",
-    analyses=_analyses(_ruff_check),
+    analyses=_ruff_check,
     rules=defined_by(named=("ruff.toml", ".ruff.toml"), settings=("ruff",)),
     reads=("ruff",),
 )
@@ -176,7 +214,7 @@ PYLINT = analyzer(
     name="pylint",
     languages=PYTHON,
     how="pylint",
-    analyses=unless_off(_analyses(_programs("pylint")), _every_message_off),
+    analyses=unless_off(lints(_programs("pylint")), _every_message_off),
     rules=defined_by(named=(".pylintrc", "pylintrc"), settings=("pylint",)),
     reads=("pylint",),
 )
@@ -184,18 +222,10 @@ FLAKE8 = analyzer(
     name="flake8",
     languages=PYTHON,
     how="flake8",
-    analyses=_analyses(_programs("flake8", "pflake8", "flake8p")),
+    analyses=lints(_programs("flake8", "pflake8", "flake8p")),
     rules=defined_by(named=(".flake8",), settings=("flake8",)),
     reads=("flake8",),
 )
-
-
-def _enabled(setting: Setting | None, *values: str) -> bool:
-    if setting is None:
-        return False
-    if isinstance(setting.value, bool):
-        return setting.value
-    return str(setting.value).strip().lower() in (values or _TRUE)
 
 
 def _mypy(command: Command, facts: Facts) -> Run | None:
@@ -203,7 +233,7 @@ def _mypy(command: Command, facts: Facts) -> Run | None:
     if not _programs("mypy", "dmypy")(command):
         return None
     setting = facts.setting("mypy", "strict")
-    strict = has_option(resolved(command), "--strict") or _enabled(setting)
+    strict = has_option(resolved(command), "--strict") or switched_on(setting)
     return type_checked(strict=strict, read=[setting] if setting else ())
 
 
@@ -212,7 +242,7 @@ def _pyright(command: Command, facts: Facts) -> Run | None:
     if not _programs("pyright", "basedpyright")(command):
         return None
     setting = facts.setting("pyright", "typeCheckingMode")
-    return type_checked(strict=_enabled(setting, "strict", "all"), read=[setting] if setting else ())
+    return type_checked(strict=switched_on(setting, "strict", "all"), read=[setting] if setting else ())
 
 
 def _checks(runs: Callable[[Command], bool]) -> Callable[[Command, Facts], Run | None]:

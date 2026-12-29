@@ -178,8 +178,6 @@ class Ecosystem:
     `ambiguous_suffixes` count only once the ecosystem is recognised otherwise, as they are shared (`.pl`: Perl or
     Prolog) or do not tell its languages apart (`.h`); each maps to a language, or None to add none.
 
-    A project using none of its `build_systems` uses `default_build_system`.
-
     Ecosystems of one `family` (C and C++; JavaScript and TypeScript) share build files and tools, so sources win: a
     language a build file declares (CMake's default C and C++) counts only where no family source says otherwise, and
     a source matching `tool_configuration` (`eslint.config.js`) is configuration where the family's other languages
@@ -202,7 +200,6 @@ class Ecosystem:
     # and a pattern for its text (a source suffix, a compiler).
     ci_programs: tuple[tuple[str, ...], ...] = ()
     ci_usage: re.Pattern[str] | None = None
-    default_build_system: BuildSystem | None = None
     family: str | None = None
     tool_configuration: tuple[str, ...] = ()
     # For an ecosystem that accompanies a product (a documentation site): its configuration paths. Beside another
@@ -211,6 +208,12 @@ class Ecosystem:
     # Directories the ecosystem's build generates (Flutter's android/ and ios/): their code belongs to that build, not
     # to other languages (`project_validator.facts.structure`).
     generated_directories: Callable[[Project], frozenset[str]] | None = None
+    # Files and folders of code that is the ecosystem's own, not the product's (a documentation site's hooks and
+    # extensions): auxiliary, labelled `label` (docs/rules.md section 3, #714).
+    own_code: Callable[[Project], frozenset[str]] | None = None
+    # The configurations naming that code that do not parse, as (path, why): the code they name stays product, and
+    # the report says so (#714).
+    own_code_unread: Callable[[Project], Iterable[tuple[str, str]]] | None = None
     # Files that only set up a developer environment (a shell.nix, a flake of dev shells): beside other languages'
     # sources they are neither a build nor sources (`project_validator.facts.structure`).
     environment_files: Callable[[Project], frozenset[str]] | None = None
@@ -229,6 +232,9 @@ class Ecosystem:
     links: Mapping[str, str] = field(default_factory=dict)
     # Formats without lines (images, archives): never counted in a language's share of code (`score.sizes`).
     unlined: frozenset[str] = frozenset()
+    # The lines of a file's contents that are code, where not all are (a notebook's code cells): the failsafe counts
+    # these (docs/rules.md section 3).
+    code_lines: Callable[[bytes], int] | None = None
     # Set when any project may commit its files (images, INI files): they say nothing of which build wrote their
     # directory (`project_validator.facts.repository`).
     incidental: bool = False
@@ -250,11 +256,6 @@ class Ecosystem:
             return False
         named = (*toolchain.versions, *(found for found, _ in toolchain.labelled))
         return toolchain.used_by(texts, commands) or any(pattern.search(text) for pattern in named for text in texts)
-
-    def used_build_systems(self, build_systems: frozenset[str]) -> tuple[BuildSystem, ...]:
-        """The ecosystem's build systems among `build_systems`, or its default build system when none is."""
-        used = tuple(system for system in self.build_systems if system.name in build_systems)
-        return used or ((self.default_build_system,) if self.default_build_system else ())
 
 
 def languages_of(ecosystems: Iterable[Ecosystem]) -> frozenset[str]:

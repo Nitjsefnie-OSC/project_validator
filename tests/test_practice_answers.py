@@ -16,9 +16,9 @@ from project_validator.facts.practices import Evidence, Practice, PracticeName, 
 from project_validator.policy.practices import judge_any_one
 from project_validator.questions import Answer
 from project_validator.questions import practices as asked
-from project_validator.questions.practices import Compiled, PracticeAnswer, practice_answer, practice_answers
+from project_validator.questions.practices import Compiled, PracticeAnswer, _lacking, practice_answer, practice_answers
 from project_validator.text import pattern
-from tests.support import make_context, temp_project
+from tests.support import make_context, project_facts, temp_project
 
 MAIN = "int main() { return 0; }\n"
 CMAKE = "cmake_minimum_required(VERSION 3.21)\nproject({name} CXX)\nadd_executable({name} main.cpp)\n"
@@ -39,6 +39,22 @@ def _facts(files: Mapping[str, str]) -> Facts:
 
 
 class PracticeAnswersTests(unittest.TestCase):
+    def test_each_lacking_requirement_adds_its_places_lowering_and_idle_tools(self) -> None:
+        """#965: a requirement after one that lowers keeps it lowered, and each one's idle tools are kept."""
+        lowered = Requirement(name="a", lacking=lambda _: ("x.toml",), lowers=True, tools=("ruff check",))
+        missing = Requirement(name="b", lacking=lambda _: ("y.toml",), tools=("mypy",))
+        practice = replace(PRACTICE, requirements=always(lowered, missing))
+        facts = project_facts({"app.py": "", "ruff.toml": "line-length = 100\n", **MYPY_SETTINGS})
+        compiled = Compiled(compiler=None, found=(), missing=("a", "b"))
+        self.assertEqual(
+            _lacking(practice, facts, (compiled,)),
+            (
+                (("a", ("x.toml",)), ("b", ("y.toml",))),
+                ("a",),
+                (("ruff check", ("ruff.toml",)), ("mypy", ("mypy.ini",))),
+            ),
+        )
+
     def test_each_unit_with_the_language_s_code_has_its_answer(self) -> None:
         facts = _facts(TWO_UNITS)
         for name in (PracticeName.WARNINGS, PracticeName.WARNINGS_AS_ERRORS):
@@ -161,7 +177,7 @@ class HandMadePracticeTests(unittest.TestCase):
         self.assertEqual(
             judge_any_one(unread, allow_unknown=False),
             Result(
-                status=Status.ERROR,
+                status=Status.UNKNOWN,
                 message="whether warnings are treated as errors is unknown: some of what it runs could not be read",
                 details=(
                     "not read: the mypy settings: no",
@@ -174,7 +190,9 @@ class HandMadePracticeTests(unittest.TestCase):
         self.assertEqual(
             judge_any_one(partly, allow_unknown=False),
             Result.warned(
-                "warnings are only partly treated as errors: a and b are set, not c", "enable --pedantic", held="rest"
+                "warnings are only partly treated as errors: a and b are set, not c",
+                "enable --pedantic",
+                cause="core-only",
             ),
         )
 
@@ -192,7 +210,7 @@ class HandMadePracticeTests(unittest.TestCase):
         made = required(strict, in_files=False, cancelled=cancelled, noted=noted, aspect=ANALYSIS)
         self.assertEqual((made.cancelled, made.noted, made.aspect), (cancelled, noted, ANALYSIS))
         self.assertIsNotNone(made.in_files)
-        self.assertIsNone(made.in_files.search("lint --strict"))  # type: ignore[union-attr]
+        self.assertIsNone(made.in_files.search("lint --strict"))  # type: ignore[union-attr]  # asserted not None above
 
     def test_a_tool_s_run_meets_only_a_requirement_for_what_it_provides(self) -> None:
         """biome's formatter and its linter share a name (upstream #762)."""
@@ -317,8 +335,8 @@ class HandMadePracticeTests(unittest.TestCase):
         self.assertEqual((for_c.answer, len(for_c.unknowns)) if for_c else None, (Answer.UNKNOWN, 1))
 
     def test_ci_that_is_not_read_hides_only_what_ci_could_meet(self) -> None:
-        """decent_ci is recognised and not read (upstream #778): what only the build files meet stays known."""
-        unread = {**PYTHON, ".decent_ci.yaml": "compilers:\n  - name: gcc\n"}
+        """A Jenkinsfile is recognised and not read (upstream #778): what only the build files meet stays known."""
+        unread = {**PYTHON, "Jenkinsfile": "pipeline { agent any }\n"}
         by_files = Requirement(name="guard", found=_saying(()))
         cases = {
             "the build files alone": (by_files, 0),
@@ -374,6 +392,30 @@ class HandMadePracticeTests(unittest.TestCase):
         self.assertEqual(
             (in_app_answer.answer, len(in_app_answer.unknowns)) if in_app_answer else None, (Answer.UNKNOWN, 1)
         )
+
+    def test_a_met_practice_names_the_settings_not_read_that_its_requirements_rest_on(self) -> None:
+        """docs/rules.md section 1, rule 3: mypy's settings do not parse, where gcc's requirement on mypy is asked."""
+        in_app = replace(PEDANTIC, asked=lambda facts, at: bool(facts.all) and (at is None or at[1] == "app"))
+        practice = replace(
+            PRACTICE,
+            compilers=lambda _facts: ("gcc",),
+            requirements=lambda facts, compiler: (STRICTLY, in_app) if compiler == "gcc" and facts.all else (),
+        )
+        files = {**TWO_PYTHON_UNITS, "mypy.ini": "[mypy\n"}
+
+        def unsettled(practice: Practice, unit: str) -> tuple[str, ...] | None:
+            found = _ask(practice, files, "lint --strict --pedantic .", unit=unit)
+            return found.unread_settings() if found and found.answer is Answer.YES else None
+
+        self.assertEqual([said.partition(":")[0] for said in unsettled(practice, "app") or ()], ["the mypy settings"])
+        self.assertEqual(unsettled(practice, "lib"), ())
+        # A command not read may add to what is met, never undo it.
+        added = _ask(practice, TWO_PYTHON_UNITS, "lint --strict --pedantic .", "$X", unit="app")
+        self.assertEqual(added.unread_settings() if added and added.unknowns else None, ())
+        # A practice that forbids settings is in doubt by its answer already, met or not.
+        for command in ("lint --strict --pedantic .", "lint ."):
+            forbidding = _ask(replace(practice, forbids=True), files, command, unit="app")
+            self.assertEqual(forbidding.unread_settings() if forbidding else None, ())
 
 
 if __name__ == "__main__":

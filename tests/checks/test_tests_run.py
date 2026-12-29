@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import json
 import unittest
+from dataclasses import replace
+from typing import ClassVar
 
+from project_validator.build_systems.cmake.build import built_targets
 from project_validator.checks.tests_run import _answers, tests_run
 from project_validator.core import Options, Result, Status
 from project_validator.ecosystems import C_FAMILY
@@ -10,6 +13,7 @@ from project_validator.ecosystems.cpp import CXX
 from project_validator.ecosystems.python import PYTHON
 from project_validator.ecosystems.rust import RUST
 from project_validator.facts import Command, Facts, Unknown
+from project_validator.facts.roles import fixture_directory
 from project_validator.facts.testing import RUNS, TEST
 from project_validator.policy.testing import judge_tests
 from project_validator.questions import Answer
@@ -30,6 +34,7 @@ from tests.support import (
     run_in_every_layout,
     run_in_layout,
     temp_project,
+    workflow_steps,
 )
 
 NO_C_TESTS = (
@@ -96,8 +101,11 @@ class CtestRunsTests(unittest.TestCase):
                     f"{NO_C_TESTS}; not counted: CMakeLists.txt:2:1 (add_test): the CTest test fake runs `{shown}`, "
                     "which tests nothing",
                 )
-        real = {"CMakeLists.txt": "enable_testing()\nadd_test(NAME t COMMAND ${CMAKE_COMMAND} -E env X=1 t)\n"}
-        self.assertEqual(self._run({**real, **github_job("ubuntu-latest", "ctest")}).status, Status.PASS)
+        # Another cmake mode, cmake with no mode, and another program's `-E`: real tests.
+        for command in ("${CMAKE_COMMAND} -E env X=1 t", "${CMAKE_COMMAND} -E", "t -E echo"):
+            with self.subTest(command=command):
+                real = {"CMakeLists.txt": f"enable_testing()\nadd_test(NAME t COMMAND {command})\n"}
+                self.assertEqual(self._run({**real, **github_job("ubuntu-latest", "ctest")}).status, Status.PASS)
 
     def test_fails_when_ci_never_runs_ctest(self) -> None:
         cmake = {"CMakeLists.txt": "include(CTest)\ncatch_discover_tests(tests)\n"}
@@ -110,10 +118,137 @@ class CtestRunsTests(unittest.TestCase):
     def test_passes_when_any_ci_provider_runs_ctest(self) -> None:
         cmake = {"CMakeLists.txt": "include(CTest)\nadd_test(NAME t COMMAND t)\n"}
         for provider in CI_FILES:
-            for command in ("ctest --test-dir build", "cmake --build build --target test", "cmake --workflow ci"):
+            for command in (
+                "ctest --test-dir build",
+                "cmake --build build --target test",
+                "cmake --build build -t test",
+                "cmake --build build --target RUN_TESTS",
+                "cmake --build build --target all test",
+                "cmake --build build -t all -t test",
+                "cmake --workflow ci",
+            ):
                 with self.subTest(ci=provider, command=command):
-                    status = Status.ERROR if provider in OUTSIDE_TRIGGER else Status.PASS
+                    status = Status.UNKNOWN if provider in OUTSIDE_TRIGGER else Status.PASS
                     self.assertEqual(self._run({**cmake, **ci_running(provider, command)}).status, status)
+
+
+class BuiltTargetsTests(unittest.TestCase):
+    def test_the_targets_after_each_target_option_up_to_the_next_option(self) -> None:
+        """`cmake --build` builds every target named, else `all` (#846)."""
+        found = {
+            ("cmake", "--build", "b", "--target", "a", "test", "-j", "4"): ["a", "test"],
+            ("cmake", "--build", "b", "-t", "a", "--verbose", "-t", "test"): ["a", "test"],
+            ("cmake", "--build", "b", "--target"): ["all"],
+            ("cmake", "--build", "b"): ["all"],
+        }
+        for argv, expected in found.items():
+            with self.subTest(argv=argv):
+                self.assertEqual(built_targets(argv), expected)
+
+
+class BuildFolderElsewhereTests(unittest.TestCase):
+    """A build folder configured from the project is the project's wherever it is (upstream #770)."""
+
+    CMAKE: ClassVar[dict[str, str]] = {"CMakeLists.txt": "enable_testing()\nadd_test(NAME t COMMAND t)\n"}
+
+    def _status(self, *steps: str) -> Status:
+        files = {**self.CMAKE, **github_job("ubuntu-latest", *steps)}
+        return run_in_every_layout(self, tests_run, files, c_family_layouts_built_with(tests_run, "CMake")).status
+
+    def test_tests_run_in_a_build_folder_outside_the_workspace_count(self) -> None:
+        configured = ("cmake -S . -B /tmp/build", "cmake --build /tmp/build")
+        for steps in (
+            (*configured, "cd /tmp/build && ctest"),
+            (*configured, "cd /tmp/build && cmake --build . --target test"),
+            ('mkdir /tmp/build && cd /tmp/build && cmake "$GITHUB_WORKSPACE" && make && ctest',),
+            ("mkdir -p /tmp/b", 'cd /tmp/b && cmake -S "$GITHUB_WORKSPACE" -B .', "cd /tmp/b && ctest"),
+            ('cd /tmp/b && cmake "$GITHUB_WORKSPACE/"', "cd /tmp/b && ctest"),
+            ("cmake -S . -B/tmp/build", "cd /tmp/build && ctest"),
+        ):
+            with self.subTest(steps=steps):
+                self.assertEqual(self._status(*steps), Status.PASS)
+
+    def test_a_folder_outside_that_the_project_does_not_configure_is_not_the_project_s(self) -> None:
+        for steps in (
+            ("cmake -S . -B /tmp/build", "cd /tmp/other && ctest"),
+            ("cd /tmp/build && cmake /opt/dep && ctest",),
+            ("cmake -S . -B/tmp/other", "cd /tmp/build && ctest"),
+            ('cd /tmp/build && cmake "$GITHUB_WORKSPACE" -B /tmp/other', "cd /tmp/build && ctest"),
+            ("cd .. && ctest",),
+            ("cmake -S . -b /tmp/build", "cd /tmp/build && ctest"),
+            ("cmake -S . -DOUT=/tmp/build -B", "cd /tmp/build && ctest"),
+        ):
+            with self.subTest(steps=steps):
+                self.assertEqual(self._status(*steps), Status.FAIL)
+
+
+class OwnCloneTests(unittest.TestCase):
+    """OpenStudio's self-hosted job keeps a clone and checks the change out there (#771): that folder is the project."""
+
+    CLONE = "/github/home/Ubuntu/OpenStudio"
+    FETCH = 'git fetch origin "+refs/pull/$PR/head:refs/remotes/origin/pr/$PR" && git checkout "origin/pr/$PR"'
+
+    def _status(self, checkout: str, clone: str = CLONE) -> Status:
+        # A preset's tree is named nowhere: only the clone being the project places `build` in it.
+        steps = (
+            f"cd {clone} && {checkout}",
+            f"cd {self.CLONE} && cmake --preset conan-release",
+            f"cd {self.CLONE}/build && ninja && ctest",
+        )
+        files = {**BuildFolderElsewhereTests.CMAKE, **github_job("ubuntu-latest", *steps)}
+        return run_in_every_layout(self, tests_run, files, c_family_layouts_built_with(tests_run, "CMake")).status
+
+    def test_tests_run_where_the_job_checks_the_change_out_count(self) -> None:
+        self.assertEqual(self._status(self.FETCH), Status.PASS)
+        for checkout in (
+            "git checkout ${{ github.sha }}",
+            "git fetch origin ${{ github.event.pull_request.head.sha }}",
+        ):
+            with self.subTest(checkout=checkout):
+                self.assertEqual(self._status(checkout), Status.PASS)
+
+    def test_a_folder_where_no_change_is_checked_out_is_not_the_project(self) -> None:
+        self.assertEqual(self._status("git fetch origin main"), Status.FAIL)
+        self.assertEqual(self._status(self.FETCH, "/opt/other"), Status.FAIL)
+        # A fetch in the workspace makes no folder outside it the project.
+        steps = (
+            self.FETCH,
+            f"cd {self.CLONE} && cmake --preset conan-release",
+            f"cd {self.CLONE}/build && ninja && ctest",
+        )
+        files = {**BuildFolderElsewhereTests.CMAKE, **github_job("ubuntu-latest", *steps)}
+        layouts = c_family_layouts_built_with(tests_run, "CMake")
+        self.assertEqual(run_in_every_layout(self, tests_run, files, layouts).status, Status.FAIL)
+
+
+class TestTargetTests(unittest.TestCase):
+    """The `test` target of a CMake build tree runs CTest, whichever generator builds it (upstream #798)."""
+
+    def _result(self, *steps: str) -> Result:
+        files = {**BuildFolderElsewhereTests.CMAKE, **github_job("ubuntu-latest", "cmake -S . -B build", *steps)}
+        return run_in_every_layout(self, tests_run, files, c_family_layouts_built_with(tests_run, "CMake"))
+
+    def test_make_or_ninja_test_in_a_cmake_build_tree_runs_ctest(self) -> None:
+        for step in ("cd build && make test", "make -C build test", "cd build && ninja test", "ninja -C build test"):
+            with self.subTest(step=step):
+                result = self._result(step)
+                self.assertEqual(result.status, Status.PASS)
+                self.assertIn("ctest", result.message)
+                self.assertNotIn("meson", result.message)
+
+    def test_the_test_target_of_a_tree_configured_where_it_runs_runs_ctest(self) -> None:
+        """`cd build && cmake ..` makes `build` a CMake build tree, though no `-B` names it."""
+        configure = "mkdir build && cd build && cmake .."
+        for step, status in (("cd build && make test", Status.PASS), ("cd elsewhere && make test", Status.FAIL)):
+            with self.subTest(step=step):
+                files = {**BuildFolderElsewhereTests.CMAKE, **github_job("ubuntu-latest", configure, step)}
+                layouts = c_family_layouts_built_with(tests_run, "CMake")
+                self.assertEqual(run_in_every_layout(self, tests_run, files, layouts).status, status)
+
+    def test_another_target_or_folder_runs_no_tests(self) -> None:
+        for step in ("cd build && make all", "cd other && make test"):
+            with self.subTest(step=step):
+                self.assertEqual(self._result(step).status, Status.FAIL)
 
 
 class MesonTestsTests(unittest.TestCase):
@@ -137,6 +272,21 @@ class MesonTestsTests(unittest.TestCase):
             Result.failed(f"{meson}: 1 file, {NOT_RUN_C}", RUN_C),
         )
 
+    def test_a_meson_build_folder_outside_the_workspace_is_the_project_s(self) -> None:
+        """As a CMake one is (upstream #770)."""
+        files = {"tests/meson.build": "test('unit', exe)\n"}
+        for setup, status in (
+            ("meson setup /tmp/build", Status.PASS),
+            ("meson setup --wipe /tmp/build", Status.PASS),
+            ("meson setup --buildtype release -Dx=1 /tmp/build", Status.PASS),
+            ("meson setup --buildtype /tmp/build", Status.FAIL),
+            ("meson configure /tmp/build", Status.FAIL),
+            ("cmake setup /tmp/build", Status.FAIL),
+        ):
+            with self.subTest(setup=setup):
+                steps = github_job("ubuntu-latest", setup, "cd /tmp/build && meson test")
+                self.assertEqual(self._run({**files, **steps}).status, status)
+
     def test_passes_when_ci_runs_meson_test(self) -> None:
         for command in ("meson test -C build", "ninja -C build test"):
             with self.subTest(command=command):
@@ -150,10 +300,13 @@ class PythonTestsRunTests(unittest.TestCase):
 
     def test_passes_when_tests_exist_and_any_ci_runs_them(self) -> None:
         tests = {"tests/test_app.py": "", "app/io_test.py": ""}
+        # unittest discovers test*.py alone (#889).
+        unittest_tests = {"tests/test_app.py": "", "app/test_io.py": ""}
         for provider in CI_FILES:
             for runner, name in (("python -m pytest", "pytest"), ("python -m unittest discover", "unittest")):
                 with self.subTest(ci=provider, runner=runner):
-                    result = self._run({**tests, **ci_running(provider, runner)})
+                    found = tests if name == "pytest" else unittest_tests
+                    result = self._run({**found, **ci_running(provider, runner)})
                     assert_in_ci(self, provider, result, Result.passed(f"{PYTHON_TESTS}: 2 files, run by {name}"))
             with self.subTest(ci=provider, runner="nox"):
                 result = self._run({**tests, **ci_running(provider, "nox -s tests")})
@@ -163,11 +316,22 @@ class PythonTestsRunTests(unittest.TestCase):
         tests = {"tests/test_app.py": ""}
         for command, status in (
             ("coverage run --rcfile=.coveragerc --branch -m pytest", Status.PASS),
+            # `--debug` takes a value, as the fuzzing reader already knew (#913).
+            ("coverage run --debug trace -m pytest", Status.PASS),
             ("coverage run --source src -m", Status.FAIL),
             ("coverage run tests/run.py", Status.FAIL),
         ):
             with self.subTest(command=command):
                 self.assertEqual(self._run({**tests, **github_job("x", command)}).status, status)
+
+    def test_coverage_run_of_no_module_runs_nothing(self) -> None:
+        from project_validator.ecosystems.python import COVERAGE_RUN
+        from tests.support import command as a_command
+
+        with temp_project({}) as root:
+            context = make_context(root)
+            self.assertEqual(COVERAGE_RUN.expand(a_command("coverage run -m"), context), [])
+            self.assertIsNone(COVERAGE_RUN.expand(a_command("coverage run app.py"), context))
 
     def test_tox_runs_the_commands_of_its_environments(self) -> None:
         tox = {"tox.ini": "[testenv]\ncommands = pytest\n", "tests/test_app.py": ""}
@@ -189,6 +353,9 @@ class PythonTestsRunTests(unittest.TestCase):
                 f"{UNITTEST_CASES}: 1 file, but no CI configuration runs pytest, unittest or nox", RUN_PYTHON
             ),
         )
+        # Run from its folder: the script is found where the step runs (#913).
+        moved = {"ci/tests.py": case, **workflow_steps({"run": "python tests.py", "working-directory": "ci"})}
+        self.assertEqual(self._run(moved), Result.passed(f"{UNITTEST_CASES}: 1 file, run by unittest"))
         self.assertEqual(self._run({"app.py": "class App(Base):\n    pass\n"}).status, Status.FAIL)
         both = {"tests/test_app.py": case, "tests/base.py": case, **github_job("x", "pytest")}
         self.assertEqual(self._run(both), Result.passed(f"{PYTHON_TESTS} and {UNITTEST_CASES}: 2 files, run by pytest"))
@@ -210,7 +377,7 @@ class PythonTestsRunTests(unittest.TestCase):
         for provider in UNSTRUCTURED_CI_FILES:
             with self.subTest(ci=provider):
                 result = self._run({"tests/test_app.py": "", **ci_running(provider, "make")})
-                self.assertEqual(result.status, Status.ERROR)
+                self.assertEqual(result.status, Status.UNKNOWN)
                 self.assertEqual(
                     result.message, "whether CI runs the tests is unknown: some of what it runs could not be read"
                 )
@@ -325,12 +492,15 @@ class MixedLanguageTestsRunTests(unittest.TestCase):
         result = run_as(self, tests_run, dict(WELL_CONFIGURED), CXX, PYTHON)
         self.assertEqual(
             result,
-            Result.failed(
-                f"C++: {CTEST_TESTS}: 2 files, run by ctest; "
-                "Python: no tests found (test_*.py, *_test.py or tests/*_tests.py files)",
-                f"Python: add tests ({PYTHON_TESTS}), and {RUN_PYTHON}",
+            replace(
+                Result.failed(
+                    f"C++: {CTEST_TESTS}: 2 files, run by ctest; "
+                    "Python: no tests found (test_*.py, *_test.py or tests/*_tests.py files)",
+                    f"Python: add tests ({PYTHON_TESTS}), and {RUN_PYTHON}",
+                ),
             ),
         )
+        self.assertEqual(result.histogram, (((), 0.5), (("absent",), 0.5)))  # C++'s lines still fill (#930)
 
 
 class TestKindsTests(unittest.TestCase):
@@ -414,66 +584,90 @@ SUMMONER = {
 
 
 CABAL_TESTS = "test-suite sections in .cabal files (or tests: in package.yaml)"
-FIXTURES_FOUND = "fixtures, not tests (no CI test run runs them): "
 EXAMPLE_SUITE = "summoner-cli/examples/full/full.cabal"
 
 
-class FixtureTestFilesTests(unittest.TestCase):
-    """Tests in examples and test data are fixtures, unless CI runs a test runner in their directory (upstream #482)."""
+_LIB = "[package]\nname = '{}'\nversion = '0.1.0'\n"
+# A crate and a crate of tests whose only test is a fixture (upstream #230).
+_FIXTURE_CRATES = {
+    "Cargo.toml": "[workspace]\nmembers = ['shop', 'test_suite']\n",
+    "shop/Cargo.toml": _LIB.format("shop"),
+    "shop/src/lib.rs": "",
+    "test_suite/Cargo.toml": _LIB.format("test_suite"),
+    "test_suite/fixtures/golden/a.rs": "#[test]\nfn a() { assert!(true); }\n",
+}
 
-    def test_an_examples_test_suite_is_a_fixture(self) -> None:
-        """The example's test suite is a fixture; its package's own suite still counts."""
+
+class FixtureDirectoryTests(unittest.TestCase):
+    """The outermost test data folder holding a path (#714: an example's folder is no longer one)."""
+
+    def test_a_file_s_outermost_test_data_folder(self) -> None:
+        self.assertEqual(fixture_directory("tests/fixtures/deep/fixtures/x.py"), "tests/fixtures")
+        self.assertEqual(fixture_directory("fixtures/x.py"), "fixtures")
+        self.assertEqual(fixture_directory("Tests/Fixtures/x.py"), "Tests/Fixtures")
+
+    def test_a_file_named_as_a_folder_is_not_one_but_a_folder_is(self) -> None:
+        self.assertIsNone(fixture_directory("tests/fixtures"))
+        self.assertEqual(fixture_directory("tests/fixtures", directory=True), "tests/fixtures")
+
+    def test_examples_are_no_test_data(self) -> None:
+        self.assertIsNone(fixture_directory("examples/demo/test_demo.py"))
+
+
+class FixtureTestFilesTests(unittest.TestCase):
+    """Examples are product: their tests are tests, run or FAIL as the product's. Tests in test data are data, not
+    tests (docs/rules.md section 3, #714)."""
+
+    def test_an_examples_test_suite_is_a_test_suite(self) -> None:
+        """The example's suite is its unit's tests, which the whole-suite `cabal test all` selects; not a fixture."""
         ci = github_job("x", "cabal test all", "cd summoner-cli/examples/full && cabal build all")
         places = _places({**SUMMONER, **ci})
         self.assertEqual(places["summoner-cli"], Result.passed(f"{CABAL_TESTS}: 1 file, run by cabal test"))
         self.assertEqual(
-            places["summoner-cli/examples/full"],
-            Result.passed(f"{CABAL_TESTS}: 1 file, run by cabal test", f"{FIXTURES_FOUND}{EXAMPLE_SUITE}"),
+            places["summoner-cli/examples/full"], Result.passed(f"{CABAL_TESTS}: 2 files, run by cabal test")
         )
 
-    def test_an_example_with_only_fixtures_is_skipped(self) -> None:
-        untested = SUMMONER["summoner-cli/summoner.cabal"].split("test-suite")[0]
-        ci = github_job("x", "cabal test all", "cd summoner-cli/examples/full && cabal build all")
-        places = _places({**SUMMONER, "summoner-cli/summoner.cabal": untested, **ci})
-        self.assertEqual(places["summoner-cli"].status, Status.FAIL)
-        self.assertEqual(
-            places["summoner-cli/examples/full"],
-            Result.skipped("its tests are fixtures, which no CI test run runs", f"{FIXTURES_FOUND}{EXAMPLE_SUITE}"),
-        )
+    def test_an_example_whose_tests_no_run_runs_fails(self) -> None:
+        """Built but never tested: FAIL, as for the product."""
+        ci = github_job("x", "cd summoner-cli/examples/full && cabal build all")
+        self.assertEqual(_places({**SUMMONER, **ci})["summoner-cli/examples/full"].status, Status.FAIL)
 
     def test_an_example_whose_tests_ci_runs_in_its_directory_has_tests(self) -> None:
         ci = github_job("x", "cabal test all", "cd summoner-cli/examples/full && cabal test")
         self.assertEqual(_places({**SUMMONER, **ci})["summoner-cli/examples/full"].status, Status.PASS)
 
-    def test_an_examples_test_files_are_no_tests_of_the_unit_they_are_in(self) -> None:
+    def test_an_examples_test_files_are_tests_of_the_unit_they_are_in(self) -> None:
         files = {
             "pyproject.toml": "[project]\nname = 'x'\n",
             "x/core.py": "",
             "examples/demo/test_demo.py": "def test_x():\n    assert True\n",
             **github_job("x", "pytest"),
         }
+        self.assertEqual(_places(files)["."], Result.passed(f"{PYTHON_TESTS}: 1 file, run by pytest"))
+
+    def test_tests_in_test_data_are_data(self) -> None:
+        """`tests/fixtures/` holds data: a test file there is no test, whether CI runs it or not."""
+        files = {
+            "pyproject.toml": "[project]\nname = 'x'\n",
+            "x/core.py": "",
+            "data/fixtures/test_bad.py": "def test_x():\n    assert True\n",
+            **github_job("x", "pytest"),
+        }
         self.assertEqual(
             _places(files)["."],
-            Result.failed(
-                f"no tests found ({PYTHON_TESTS})",
-                f"add tests ({PYTHON_TESTS}), and {RUN_PYTHON}",
-                f"{FIXTURES_FOUND}examples/demo/test_demo.py",
-            ),
+            Result.failed(f"no tests found ({PYTHON_TESTS})", f"add tests ({PYTHON_TESTS}), and {RUN_PYTHON}"),
         )
-        ran = {**files, **github_job("x", "pytest", "cd examples/demo && pytest")}
-        self.assertEqual(_places(ran)["."].status, Status.PASS)
+
+    def test_fixtures_ci_runs_in_their_folder_are_tests(self) -> None:
+        """A run in the fixture's folder runs it: it is a test, of its unit and of the unit it is lent to."""
+        files = {**_FIXTURE_CRATES, **github_job("x", "cd test_suite/fixtures/golden && cargo test")}
+        places = _places(files)
+        self.assertEqual(places["shop"], Result.passed("#[test] functions: 1 file in test_suite, run by cargo test"))
+        self.assertEqual(places["test_suite"], Result.passed("#[test] functions: 1 file, run by cargo test"))
 
     def test_fixtures_lend_no_tests(self) -> None:
         """A unit of tests lends its tests to the units it tests, but not the fixtures it holds (upstream #230)."""
-        lib = "[package]\nname = '{}'\nversion = '0.1.0'\n"
-        files = {
-            "Cargo.toml": "[workspace]\nmembers = ['shop', 'test_suite']\n",
-            "shop/Cargo.toml": lib.format("shop"),
-            "shop/src/lib.rs": "",
-            "test_suite/Cargo.toml": lib.format("test_suite"),
-            "test_suite/fixtures/golden/a.rs": "#[test]\nfn a() { assert!(true); }\n",
-            **github_job("x", "cargo test --workspace"),
-        }
+        files = {**_FIXTURE_CRATES, **github_job("x", "cargo test --workspace")}
         self.assertEqual(_places(files)["shop"].status, Status.FAIL)
 
 
@@ -598,7 +792,7 @@ class CrossLanguageTestsTests(unittest.TestCase):
         for found in (files, {**files, "CMakeLists.txt": cmake}):
             with self.subTest(cmake=found["CMakeLists.txt"]):
                 result = self._result(found, ".", "C++")
-                self.assertEqual(result.status, Status.ERROR)
+                self.assertEqual(result.status, Status.UNKNOWN)
                 self.assertTrue(result.message.startswith("whether CI runs the tests is unknown"), result.message)
 
 
@@ -611,3 +805,22 @@ class RunHintTests(unittest.TestCase):
             judge_tests(answer, allow_unknown=False),
             Result.failed("tests: 1 file, but no CI configuration runs ", "run them in CI"),
         )
+
+
+class PythonRunsTests(unittest.TestCase):
+    """The script or module a Python interpreter runs, and what follows it (#913)."""
+
+    def test_the_interpreter_s_own_options_are_skipped(self) -> None:
+        from project_validator.ecosystems.python import coverage_runs, python_runs
+
+        cases = {
+            ("python", "-c", "x", "t.py"): ("-c", "x", "t.py"),
+            ("python", "-W", "error", "t.py"): ("t.py",),
+            ("python", "-u", "t.py"): ("t.py",),
+            ("python", "-u"): (),
+            ("python", "-m", "pytest"): ("-m", "pytest"),
+            ("python", "-", "t.py"): ("-", "t.py"),
+        }
+        self.assertEqual({argv: python_runs(argv) for argv in cases}, cases)
+        self.assertEqual(coverage_runs(("coverage", "run", "--branch")), ())
+        self.assertEqual(coverage_runs(("coverage", "run", "--debug", "trace", "t.py")), ("t.py",))

@@ -19,7 +19,7 @@ def _suggested_kinds(answer: ToolAnswer) -> list[str]:
 
 
 def judge_tests(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
-    """Pass when tests exist and CI runs them; tests CI never runs warn. Fixtures are listed, never counted."""
+    """Pass when tests exist and CI runs them; tests CI never runs fail. Fixtures are listed, never counted."""
     if answer.answer is Answer.IMPOSSIBLE:
         return Result.skipped(f"no known test runner runs {answer.language}")
     files = answer.definitions()
@@ -56,9 +56,23 @@ def _run(answer: ToolAnswer) -> str:
     return f"run them in CI with {either(ways)}" if ways else "run them in CI"
 
 
+_SELECT_ALL = "run every test file in CI: add the paths left out, or run the whole suite"
+
+
 def _found(answer: ToolAnswer, files: tuple[str, ...], *, allow_unknown: bool) -> Result:
     through = f" through {', '.join(answer.through)}" if answer.through else ""
     found = f"{_kinds(answer) or 'tests'}{through}: {counted(len(files), 'file')}{_lent(answer)}"
+    if answer.answer is Answer.YES and answer.unread_selection and not allow_unknown:
+        return unknown("whether CI runs every test file", answer.unread_selection, _SELECT_ALL)
+    # Allowed, only what was read is judged: the files it does not show run are left out, with why it may not know.
+    if answer.answer is Answer.YES and answer.unselected:
+        unselected = counted(len(answer.unselected), "test file")
+        return Result.failed(
+            f"{found}, run by {both(answer.providing())}, but no run selects {unselected}",
+            *answer.unselected,
+            *answer.unread_selection,
+            _SELECT_ALL,
+        )
     if answer.answer is Answer.YES:
         return Result.passed(f"{found}, run by {both(answer.providing())}")
     if answer.answer is Answer.UNKNOWN and not allow_unknown:

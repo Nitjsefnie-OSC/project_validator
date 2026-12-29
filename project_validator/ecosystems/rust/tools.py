@@ -4,22 +4,41 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Iterator
+from dataclasses import replace
+from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 
-from project_validator.ecosystems.rust import RUST_LANGUAGE, cargo_argv
-from project_validator.ecosystems.rust.lints import inherited_settings, package_reach
+from project_validator.ecosystems.rust import RUST_LANGUAGE, cargo_argv, cargo_subcommand
+from project_validator.ecosystems.rust.lints import (
+    CARGO_COMPILES,
+    CRATE_FILES,
+    crate_of,
+    inherited_settings,
+    package_reach,
+)
+from project_validator.ecosystems.rust.practices import CARGO_CONFIG_FILES, RUST_LINT_SETTINGS_FILES
 from project_validator.facts import Command, Fact, Facts, Setting, resolved
 from project_validator.facts.analysis import analysed, analyzer
-from project_validator.facts.arguments import has_option, starts_with
+from project_validator.facts.arguments import has_option, option_values, starts_with
 from project_validator.facts.audit import audited, auditor
-from project_validator.facts.coverage import Granularity, coverage_tool, gated_by, measured, reported
-from project_validator.facts.expansion import Action
+from project_validator.facts.build import BuildTarget
+from project_validator.facts.coverage import (
+    Granularity,
+    coverage_tool,
+    floors,
+    gated_by,
+    measured,
+    reported,
+    thresholds,
+)
+from project_validator.facts.expansion import Action, joined
 from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
+from project_validator.facts.paths import directory_of
 from project_validator.facts.scopes import Reached
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, matched_settings, settings, toml_settings
 from project_validator.facts.shell import split_words
-from project_validator.facts.suppressions import GLOBAL, Disabler, Marker
+from project_validator.facts.suppressions import GLOBAL, Disabler, Marker, formatter_marker
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
 from project_validator.facts.tools import Run, defined_by, either, starts, when
 from project_validator.tools.audits import multi_ecosystem_audits
@@ -35,7 +54,7 @@ RUSTFMT_SETTINGS = SettingsReader(
 
 def _cargo_fmt(command: Command, facts: Facts) -> Run | None:
     """`cargo fmt --check` (`cargo +nightly fmt --all -- --check`) checks; `cargo fmt` applies."""
-    argv = tuple(word for word in resolved(command) if not word.startswith("+"))
+    argv = cargo_argv(resolved(command))
     if not starts_with(argv, ("cargo", "fmt")):
         return None
     return formatted(command, facts, checks="--check" in argv)
@@ -51,28 +70,65 @@ RUSTFMT = format_tool(
 )
 
 
+# An item's `#[rustfmt::skip]` needs no reason; the inner `#![rustfmt::skip]` skips the whole file.
+RUSTFMT_SKIP = formatter_marker(
+    "rustfmt", RUST_LANGUAGE, "Rust", whole=(r"#!\[rustfmt::skip\]", r"\s*(?:$|//|/\*|\*|#!\[)")
+)
+
 RUSTFMT_ACTION = Action(name="actions-rust-lang/rustfmt", runs=lambda _inputs: (("cargo", "fmt", "--check"),))
 
 
-def _cargo(command: Command, name: str) -> tuple[str, ...] | None:
-    """The arguments after `cargo [+toolchain] name`, if the command runs that subcommand."""
-    argv = tuple(word for word in resolved(command) if not word.startswith("+"))
-    return argv[1:] if argv[:2] == ("cargo", name) else None
-
-
 def _cargo_llvm_cov(command: Command, _: Facts) -> Run | None:
-    if (argv := _cargo(command, "llvm-cov")) is None:
+    if (argv := cargo_subcommand(command, "llvm-cov")) is None:
         return None
     branch = has_option(argv, "--branch")
-    gated, ungated = gated_by(argv, {"--fail-under-lines": LINE, "--fail-under-regions": REGION})
+    gated, ungated, unread = gated_by(argv, {"--fail-under-lines": LINE, "--fail-under-regions": REGION})
     path = PATH if has_option(argv, "--mcdc") else None
-    return reported(LINE, REGION, BRANCH if branch else None, path, gated=gated, ungated=ungated)
+    return reported(LINE, REGION, BRANCH if branch else None, path, gated=gated, ungated=ungated, unread=unread)
 
 
-def _cargo_tarpaulin(command: Command, _: Facts) -> Run | None:
-    if (argv := _cargo(command, "tarpaulin")) is None:
+def _tarpaulin_named(command: Command) -> list[str]:
+    """The configuration file a tarpaulin run names (`--config`)."""
+    argv = cargo_subcommand(command, "tarpaulin")
+    return [joined(command.directory, path) for path in option_values(argv, "--config")] if argv else []
+
+
+TARPAULIN_SETTINGS = SettingsReader(
+    name="cargo-tarpaulin",
+    files=("tarpaulin.toml", ".tarpaulin.toml"),
+    read=lambda path, text: toml_settings("cargo-tarpaulin", path, text),
+    named_by=_tarpaulin_named,
+)
+
+
+def _cargo_tarpaulin(command: Command, facts: Facts) -> Run | None:
+    """Line coverage (branch with `--branch`), gated on the one figure by `--fail-under` or a configuration's
+    `fail-under` (#918)."""
+    if (argv := cargo_subcommand(command, "tarpaulin")) is None:
         return None
-    return reported(LINE, BRANCH if has_option(argv, "--branch", "-b") else None)
+    configured = _tarpaulin_thresholds(command, facts)
+    given = thresholds(argv, "--fail-under") or [(f"{found.key}: {found.value}", found.value) for found in configured]
+    gates, ungated, unread = floors(given)
+    branch = BRANCH if has_option(argv, "--branch", "-b") else None
+    return reported(LINE, branch, gated=(LINE,) if gates else (), read=configured, ungated=ungated, unread=unread)
+
+
+def _tarpaulin_thresholds(command: Command, facts: Facts) -> tuple[Setting, ...]:
+    """The `fail-under` of each run configuration in the file tarpaulin reads: the one `--config` names, else
+    tarpaulin.toml or .tarpaulin.toml in the project's root (beside the manifest `--manifest-path` names, the `--root`,
+    or where it runs); none with `--ignore-config`."""
+    argv = cargo_subcommand(command, "tarpaulin") or ()
+    if has_option(argv, "--ignore-config"):
+        return ()
+    manifest = [directory_of(path) for path in option_values(argv, "--manifest-path")]
+    root = (manifest or option_values(argv, "--root") or ["."])[-1]
+    paths = _tarpaulin_named(command) or [
+        joined(command.directory, str(PurePosixPath(root, name))) for name in TARPAULIN_SETTINGS.files
+    ]
+    configuration = facts.configured(TARPAULIN_SETTINGS.name, paths)
+    found = facts.settings(TARPAULIN_SETTINGS.name, paths=filter(None, [configuration]))
+    # Each table is a run configuration; a key outside one is no setting of tarpaulin's.
+    return tuple(setting for setting in found if setting.key.partition(".")[2] == "fail-under")
 
 
 def _grcov(command: Command, _: Facts) -> Run | None:
@@ -113,6 +169,7 @@ CARGO_TARPAULIN = coverage_tool(
     languages=RUST_LANGUAGE,
     can={LINE: "cargo tarpaulin", BRANCH: "cargo tarpaulin --branch"},
     measures=_cargo_tarpaulin,
+    gates={LINE: "cargo tarpaulin --fail-under"},
 )
 
 
@@ -138,12 +195,51 @@ RUST_TEST_FILES = TestFiles(
 )
 
 
-def _cargo_test(command: Command, _facts: Facts) -> Run | None:
-    """`cargo test`, nextest, llvm-cov or tarpaulin (any toolchain), or `wasm-pack test` (upstream #482)."""
-    argv = tuple(word for word in resolved(command) if not word.startswith("+"))
-    runs = starts_with(argv, ("cargo", "test"), ("cargo", "nextest"), ("cargo", "llvm-cov"), ("cargo", "tarpaulin"))
-    runs = runs or starts_with(argv, ("wasm-pack", "test"))
-    return tested() if runs else None
+# Each package's name, as its manifest declares it: what `-p` selects.
+CARGO_PACKAGE_NAMES = SettingsReader(
+    name="Cargo package names",
+    files=("Cargo.toml",),
+    read=lambda path, text: toml_settings("Cargo package names", path, text, "package"),
+)
+
+
+def _selected(argv: tuple[str, ...], facts: Facts) -> Run:
+    """A test run of the packages `-p` or `--package` selects (`cargo test -p one`, `-p 'o*'`); the whole workspace
+    without `-p`, or when no manifest's name is read. Selecting only names no manifest declares (a dependency's
+    tests) tests none of the project's packages (#902)."""
+    names = option_values(argv, "-p", "--package")
+    folders = {
+        str(setting.value): directory_of(setting.path)
+        for setting in facts.settings(CARGO_PACKAGE_NAMES.name)
+        if setting.key == "name"
+    }
+    if not names or not folders:
+        return tested()
+    paths = tuple(
+        dict.fromkeys(folder for name, folder in folders.items() if any(fnmatchcase(name, each) for each in names))
+    )
+    if paths:
+        return replace(tested(), paths=paths)
+    return replace(tested(), inert=f"-p {', '.join(names)} selects no package of this project")
+
+
+_CARGO_TESTS = (
+    ("cargo", "test"),
+    ("cargo", "nextest"),
+    ("cargo", "llvm-cov"),
+    ("cargo", "tarpaulin"),
+    ("cargo", "miri", "test"),
+    ("cargo", "miri", "nextest"),
+)
+
+
+def _cargo_test(command: Command, facts: Facts) -> Run | None:
+    """`cargo test`, nextest, llvm-cov, tarpaulin or Miri's test run (any toolchain and global options), on the packages
+    `-p` selects; or `wasm-pack test` (upstream #482)."""
+    argv = cargo_argv(resolved(command))
+    if starts_with(argv, *_CARGO_TESTS):
+        return _selected(argv, facts)
+    return tested() if starts_with(argv, ("wasm-pack", "test")) else None
 
 
 CARGO_TEST = test_runner(
@@ -191,21 +287,19 @@ def _unsafe_code_lints(found: Iterable[Fact]) -> Iterator[Fact]:
 
 RUST_LINT_SETTINGS = SettingsReader(
     name="Rust lints",
-    files=("Cargo.toml", "lib.rs", "main.rs", ".cargo/config.toml", ".cargo/config"),
+    files=RUST_LINT_SETTINGS_FILES,
     read=_read_unsafe_code,
     read_project=lambda context: _unsafe_code_lints(inherited_settings(context, "Rust lints", "rust")),
 )
 
 
-_CARGO_COMPILES = frozenset({"build", "check", "test", "clippy", "run", "rustc", "nextest", "llvm-cov", "tarpaulin"})
-
-
 def _unsafe_forbidden(command: Command, facts: Facts) -> Run | None:
     """A cargo build with unsafe code forbidden by settings or flags."""
     argv = cargo_argv(resolved(command))
-    if not starts_with(argv, *(("cargo", compiles) for compiles in _CARGO_COMPILES)):
+    if not starts_with(argv, *(("cargo", compiles) for compiles in CARGO_COMPILES)):
         return None
-    if _UNSAFE_FLAG.search(" ".join((*argv, command.env.get("RUSTFLAGS", "")))):
+    rustflags = command.env.get("RUSTFLAGS", "")  # pragma: no mutate (a default without the flag reads the same)
+    if _UNSAFE_FLAG.search(" ".join((*argv, rustflags))):
         return scanned()
     read = [setting for setting in facts.settings("Rust lints") if str(setting.value) in _FORBIDDEN]
     return scanned(read=read) if read and _covers_every_crate(read, facts) else None
@@ -216,24 +310,21 @@ def _covers_every_crate(forbidding: list[Setting], facts: Facts) -> bool:
     `[lints]` (the root's too) cover that crate only; `[workspace.lints]` cover the members that inherit them."""
     from project_validator.facts.structure import SourceFile  # structure reads the profiles
 
-    if any(PurePosixPath(setting.path).parent.name == ".cargo" for setting in forbidding):
+    configured = [setting for setting in forbidding if PurePosixPath(setting.path).parent.name == ".cargo"]
+    if any(setting.path in CARGO_CONFIG_FILES for setting in configured):
         return True
     crate_roots = {
-        _crate_of(source.path) for source in facts.of(SourceFile) if PurePosixPath(source.path).name in _ROOTS
+        crate_of(source.path, facts) for source in facts.of(SourceFile) if PurePosixPath(source.path).name in _ROOTS
     }
-    covered = {_crate_of(setting.path) for setting in forbidding}
+    # One below the root reaches the packages below it that cargo is run from there for (#968).
+    reached = {name for setting in configured for name in package_reach(setting.path, facts).targets}
+    covered = {crate_of(setting.path, facts) for setting in forbidding if setting not in configured}
+    cargo = facts.where(BuildTarget, build_system="Cargo")  # pragma: no mutate (a Cargo target's name is its manifest)
+    covered |= {target.directory for target in cargo if target.name in reached}
     return crate_roots <= covered if crate_roots else "." in covered
 
 
 _ROOTS = frozenset({"lib.rs", "main.rs"})
-
-
-def _crate_of(path: str) -> str:
-    """A file's crate: the directory above its src/ (or its manifest's directory)."""
-    parts = PurePosixPath(path).parts
-    if "src" in parts:
-        return "/".join(parts[: parts.index("src")]) or "."
-    return str(PurePosixPath(path).parent)
 
 
 SECURITY_SCANNERS = (
@@ -253,10 +344,10 @@ _DENY_CHECKS = frozenset({"advisories", "bans", "licenses", "sources"})
 
 def _cargo_deny(command: Command, _facts: Facts) -> Run | None:
     """`cargo deny check`, which checks advisories unless limited to other checks."""
-    argv = tuple(word for word in resolved(command) if not word.startswith("+"))
+    argv = cargo_argv(resolved(command))
     if not starts_with(argv, ("cargo", "deny"), ("cargo-deny",)) or "check" not in argv:
         return None
-    checks = [word for word in argv[argv.index("check") + 1 :] if word in _DENY_CHECKS]
+    checks = _DENY_CHECKS.intersection(argv)
     return audited() if not checks or "advisories" in checks else None
 
 
@@ -320,7 +411,7 @@ def _clippy_reach(path: str, facts: Facts) -> Reached | None:
 
 CLIPPY_SETTINGS = SettingsReader(
     name="clippy",
-    files=(*_CLIPPY_FILES, "Cargo.toml", "lib.rs", "main.rs"),
+    files=(*_CLIPPY_FILES, *CRATE_FILES),
     read=_read_lints,
     read_project=lambda context: inherited_settings(context, "clippy", "clippy"),
 )
@@ -353,7 +444,8 @@ CLIPPY_DISABLED = Disabler(tool="clippy", settings="clippy", disabled=_clippy_di
 ALLOW_ATTRIBUTE = Marker(
     tool="clippy",
     languages=RUST_LANGUAGE,
-    pattern=re.compile(r"#!?\[allow\((?P<codes>[^)]*)\)\](?:[^\n]*?//(?P<reason>[^\n]*))?"),
+    # `#[allow(…)]`, or under a condition: `#[cfg_attr(not(test), allow(…))]` (#821).
+    pattern=re.compile(r"#!?\[(?:cfg_attr\(.*?,\s*)?allow\((?P<codes>[^)]*)\)\)?\](?:[^\n]*?//(?P<reason>[^\n]*))?"),
     blanket=re.compile(r"#!\[allow\(\s*warnings\s*\)\]"),
     prefix="clippy::",
     unprefixed="rustc",

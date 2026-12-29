@@ -33,6 +33,17 @@
     {
       "data": {
         "declared": [
+          "conanfile.txt"
+        ],
+        "locked": []
+      },
+      "group": "Dependencies",
+      "subject": "Conan",
+      "text": "declared in conanfile.txt; no lockfile"
+    },
+    {
+      "data": {
+        "declared": [
           "cmake/Dependencies.cmake"
         ],
         "locked": []
@@ -63,6 +74,9 @@
           "cmakelint",
           "cppcheck"
         ],
+        "audit": [
+          "osv-scanner"
+        ],
         "copy-paste": [
           "PMD CPD"
         ],
@@ -90,7 +104,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: clang-format, gersemi; analysis: clang-tidy, cmakelint, cppcheck; test: ctest; coverage: gcc -fcondition-coverage, gcovr; mutation: Mull; security: CodeQL, semgrep; function-length: clang-tidy's readability-function-size; copy-paste: PMD CPD"
+      "text": "format: clang-format, gersemi; analysis: clang-tidy, cmakelint, cppcheck; test: ctest; coverage: gcc -fcondition-coverage, gcovr; mutation: Mull; security: CodeQL, semgrep; audit: osv-scanner; function-length: clang-tidy's readability-function-size; copy-paste: PMD CPD"
     },
     {
       "data": {
@@ -103,7 +117,7 @@
           "push"
         ],
         "forks": true,
-        "jobs": 24,
+        "jobs": 22,
         "oses": [
           "linux",
           "macos",
@@ -112,31 +126,18 @@
       },
       "group": "CI",
       "subject": "the CI",
-      "text": "runs on pull_request, push; pull requests from forks run it; 24 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
+      "text": "runs on pull_request, push; pull requests from forks run it; 22 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
     },
     {
       "data": {
-        "how": "typos (or codespell)"
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": []
       },
-      "group": "You could also use",
-      "subject": "spelling in code and comments",
-      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
-    },
-    {
-      "data": {
-        "how": "reuse lint"
-      },
-      "group": "You could also use",
-      "subject": "licence and copyright headers",
-      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
-    },
-    {
-      "data": {
-        "how": "gitlint (or commitlint)"
-      },
-      "group": "You could also use",
-      "subject": "commit message lint",
-      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions"
     }
   ],
   "answers": {
@@ -220,7 +221,9 @@
           {
             "answer": "yes",
             "committed": [],
+            "inside": 0,
             "language": "C++",
+            "tracked": 20,
             "unit": "."
           }
         ]
@@ -228,6 +231,33 @@
     ],
     "compile-commands": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "set(CMAKE_EXPORT_COMPILE_COMMANDS ON)": [
+                    "CMakeLists.txt"
+                  ]
+                },
+                "missing": [
+                  "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+                  "CMAKE_EXPORT_COMPILE_COMMANDS ON in a preset",
+                  "Meson, which writes it"
+                ]
+              }
+            ],
+            "language": "C++",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "compile-commands",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -258,6 +288,34 @@
     ],
     "compiler-extensions": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "set(CMAKE_CXX_EXTENSIONS OFF)": [
+                    "CMakeLists.txt"
+                  ]
+                },
+                "missing": [
+                  "-DCMAKE_CXX_EXTENSIONS=OFF",
+                  "CMAKE_CXX_EXTENSIONS OFF in a preset",
+                  "CXX_EXTENSIONS OFF",
+                  "cpp_std=c++20"
+                ]
+              }
+            ],
+            "language": "C++",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "compiler-extensions",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -289,6 +347,74 @@
     ],
     "compiler-warnings": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": "clang",
+                "found": {
+                  "-Wall": [
+                    "CMakeLists.txt"
+                  ],
+                  "-Wconversion": [
+                    "CMakeLists.txt"
+                  ],
+                  "-Wextra": [
+                    "CMakeLists.txt"
+                  ],
+                  "-Wpedantic": [
+                    "CMakeLists.txt"
+                  ],
+                  "-Wshadow": [
+                    "CMakeLists.txt"
+                  ]
+                },
+                "missing": []
+              },
+              {
+                "compiler": "gcc",
+                "found": {
+                  "-Wall": [
+                    "CMakeLists.txt"
+                  ],
+                  "-Wconversion": [
+                    "CMakeLists.txt"
+                  ],
+                  "-Wextra": [
+                    "CMakeLists.txt"
+                  ],
+                  "-Wpedantic": [
+                    "CMakeLists.txt"
+                  ],
+                  "-Wshadow": [
+                    "CMakeLists.txt"
+                  ]
+                },
+                "missing": []
+              },
+              {
+                "compiler": "msvc",
+                "found": {
+                  "/W4": [
+                    "CMakeLists.txt"
+                  ],
+                  "/permissive-": [
+                    "CMakeLists.txt"
+                  ]
+                },
+                "missing": []
+              }
+            ],
+            "language": "C++",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "compiler-warnings",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -360,6 +486,66 @@
     ],
     "copy-paste-detection": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "CCFinderX": {
+                "can": {
+                  "detected": "CCFinderX"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Duplo": {
+                "can": {
+                  "detected": "Duplo"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Simian": {
+                "can": {
+                  "detected": "Simian"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "C++",
+            "level": "detected",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "PMD CPD": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -423,6 +609,99 @@
     ],
     "coverage": [
       {
+        "apart": [
+          {
+            "branch": {
+              "answer": "yes",
+              "gated": [
+                "gcovr"
+              ],
+              "gates": {
+                "gcovr": "gcovr --fail-under-branch",
+                "lcov": "lcov --fail-under-branches"
+              },
+              "known": [
+                "gcovr --xml",
+                "lcov --rc branch_coverage=1",
+                "gcov --branch-counts",
+                "llvm-cov report"
+              ],
+              "reported": [
+                "gcovr"
+              ],
+              "rung": "gated",
+              "tools": [
+                "gcovr"
+              ]
+            },
+            "language": "C++",
+            "line": {
+              "answer": "yes",
+              "gated": [],
+              "gates": {
+                "gcovr": "gcovr --fail-under-line",
+                "lcov": "lcov --fail-under-lines"
+              },
+              "known": [
+                "gcovr",
+                "lcov",
+                "gcov",
+                "llvm-cov report",
+                "OpenCppCoverage --export_type cobertura:coverage.xml -- ctest"
+              ],
+              "reported": [
+                "gcovr"
+              ],
+              "rung": "reported",
+              "tools": [
+                "gcovr"
+              ]
+            },
+            "named": [
+              "only in test code"
+            ],
+            "path": {
+              "answer": "yes",
+              "gated": [],
+              "gates": {},
+              "known": [
+                "lcov --mcdc-coverage",
+                "gcov --conditions",
+                "llvm-cov show -show-mcdc",
+                "gcc -fcondition-coverage",
+                "gcc -fpath-coverage",
+                "clang -fcoverage-mcdc"
+              ],
+              "reported": [],
+              "rung": "measured",
+              "tools": [
+                "gcc -fcondition-coverage"
+              ]
+            },
+            "region": {
+              "answer": "no",
+              "gated": [],
+              "gates": {},
+              "known": [
+                "llvm-cov report"
+              ],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "statement": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -519,17 +798,78 @@
     ],
     "dependency-audit": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "osv-scanner": {
+                "can": {
+                  "runs": "osv-scanner"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "trivy": {
+                "can": {
+                  "runs": "trivy fs"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "C++",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "osv-scanner": {
+                "levels": [
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
           {
             "advisory": {},
-            "answer": "impossible",
+            "answer": "yes",
             "defined": {},
-            "known": {},
+            "known": {
+              "osv-scanner": {
+                "can": {
+                  "runs": "osv-scanner"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "trivy": {
+                "can": {
+                  "runs": "trivy fs"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
             "language": "C++",
             "level": "runs",
-            "runs": {},
+            "runs": {
+              "osv-scanner": {
+                "levels": [
+                  "runs"
+                ],
+                "read": []
+              }
+            },
             "unit": ".",
             "unknown_definitions": [],
             "unknowns": []
@@ -545,6 +885,10 @@
           {
             "answer": "yes",
             "declared": [
+              {
+                "manager": "Conan",
+                "manifest": "conanfile.txt"
+              },
               {
                 "manager": "FetchContent",
                 "manifest": "cmake/Dependencies.cmake"
@@ -569,11 +913,23 @@
         "language": "C++",
         "units": [
           {
-            "answer": "impossible",
+            "answer": "yes",
             "declared": [
+              "Conan",
               "FetchContent"
             ],
-            "found": [],
+            "found": [
+              {
+                "by": [
+                  "Renovate"
+                ],
+                "directory": ".",
+                "paths": [
+                  "conanfile.txt"
+                ],
+                "subject": "Conan"
+              }
+            ],
             "language": "C++",
             "unit": ".",
             "unknowns": []
@@ -598,6 +954,58 @@
     ],
     "formatting": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "clang-format": [
+                ".clang-format"
+              ]
+            },
+            "known": {
+              "astyle": {
+                "can": {
+                  "apply": ""
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "clang-format": {
+                "can": {
+                  "apply": "clang-format -i",
+                  "check": "clang-format --dry-run -Werror"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "uncrustify": {
+                "can": {
+                  "apply": "",
+                  "check": ""
+                },
+                "needs_definition": true,
+                "required": false
+              }
+            },
+            "language": "C++",
+            "level": "check",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "clang-format": {
+                "levels": [
+                  "check"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -651,6 +1059,47 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "cmake-format": {
+                "can": {
+                  "apply": "cmake-format -i CMakeLists.txt",
+                  "check": "cmake-format --check CMakeLists.txt"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "gersemi": {
+                "can": {
+                  "apply": "gersemi -i .",
+                  "check": "gersemi --check ."
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "CMake",
+            "level": "check",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "gersemi": {
+                "levels": [
+                  "check"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "CMake",
         "units": [
@@ -695,6 +1144,52 @@
     ],
     "function-limits": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "clang-tidy's readability-function-size": [
+                ".clang-tidy"
+              ]
+            },
+            "known": {
+              "clang-tidy's readability-function-size": {
+                "can": {
+                  "limits": "clang-tidy with readability-function-size and a LineThreshold in .clang-tidy"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "lizard": {
+                "can": {
+                  "limits": "lizard --length 30"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "C++",
+            "level": "limits",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "clang-tidy's readability-function-size": {
+                "levels": [
+                  "limits",
+                  "measures"
+                ],
+                "read": [
+                  ".clang-tidy"
+                ]
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -802,6 +1297,80 @@
     ],
     "hardening": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": "clang",
+                "found": {
+                  "-fcf-protection": [
+                    "CMakeLists.txt"
+                  ],
+                  "-fstack-clash-protection": [
+                    "CMakeLists.txt"
+                  ],
+                  "-fstack-protector-strong": [
+                    "CMakeLists.txt"
+                  ],
+                  "_FORTIFY_SOURCE": [
+                    "CMakeLists.txt"
+                  ],
+                  "_GLIBCXX_ASSERTIONS or _LIBCPP_HARDENING_MODE": [
+                    "CMakeLists.txt"
+                  ]
+                },
+                "missing": []
+              },
+              {
+                "compiler": "gcc",
+                "found": {
+                  "-fcf-protection": [
+                    "CMakeLists.txt"
+                  ],
+                  "-fstack-clash-protection": [
+                    "CMakeLists.txt"
+                  ],
+                  "-fstack-protector-strong": [
+                    "CMakeLists.txt"
+                  ],
+                  "_FORTIFY_SOURCE": [
+                    "CMakeLists.txt"
+                  ],
+                  "_GLIBCXX_ASSERTIONS or _LIBCPP_HARDENING_MODE": [
+                    "CMakeLists.txt"
+                  ]
+                },
+                "missing": []
+              },
+              {
+                "compiler": "msvc",
+                "found": {
+                  "/CETCOMPAT": [
+                    "CMakeLists.txt"
+                  ],
+                  "/DYNAMICBASE": [
+                    "CMakeLists.txt"
+                  ],
+                  "/guard:cf": [
+                    "CMakeLists.txt"
+                  ],
+                  "/sdl": [
+                    "CMakeLists.txt"
+                  ]
+                },
+                "missing": []
+              }
+            ],
+            "language": "C++",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "hardening",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -898,6 +1467,23 @@
     ],
     "link-check": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "C++",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -918,6 +1504,23 @@
     ],
     "migration-safety": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "C++",
+            "level": "linted",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -938,6 +1541,45 @@
     ],
     "mutation-testing": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "Mull": {
+                "can": {
+                  "runs": "mull-runner"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "dextool mutate": {
+                "can": {
+                  "runs": "dextool mutate"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "C++",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "Mull": {
+                "levels": [
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -980,6 +1622,33 @@
     ],
     "out-of-source-build": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "a check that the source and binary directories differ": [
+                    "CMakeLists.txt"
+                  ]
+                },
+                "missing": [
+                  "CMAKE_DISABLE_IN_SOURCE_BUILD",
+                  "CMAKE_DISABLE_SOURCE_CHANGES",
+                  "Meson, which builds out of source"
+                ]
+              }
+            ],
+            "language": "C++",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "out-of-source-build",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -1077,6 +1746,35 @@
     ],
     "sanitizers": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "AddressSanitizer": [
+                    "CMakeLists.txt (when ENABLE_SANITIZERS)",
+                    "fuzz_test/CMakeLists.txt"
+                  ],
+                  "UndefinedBehaviorSanitizer": [
+                    "CMakeLists.txt (when ENABLE_SANITIZERS)",
+                    "fuzz_test/CMakeLists.txt"
+                  ]
+                },
+                "missing": []
+              }
+            ],
+            "language": "C++",
+            "named": [
+              "only in test code"
+            ],
+            "platform_code": [],
+            "practice": "sanitizers",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -1099,6 +1797,7 @@
               }
             ],
             "language": "C++",
+            "platform_code": [],
             "practice": "sanitizers",
             "unit": ".",
             "unknowns": []
@@ -1108,6 +1807,23 @@
     ],
     "schema-compatibility": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "C++",
+            "level": "breaking",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -1129,6 +1845,23 @@
     "schema-declared": [],
     "schema-examples": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "C++",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -1149,6 +1882,23 @@
     ],
     "schema-validation": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "C++",
+            "level": "validates",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -1186,6 +1936,61 @@
     ],
     "security-scanning": [
       {
+        "apart": [
+          {
+            "advisory": {
+              "CodeQL": "it fails only GitHub's code-scanning check, on new alerts above the threshold the repository's settings choose"
+            },
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "CodeQL": {
+                "can": {
+                  "scans": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "DevSkim": {
+                "can": {
+                  "scans": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "GitLab SAST": {
+                "can": {
+                  "scans": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "semgrep": {
+                "can": {
+                  "scans": "semgrep ci"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "C++",
+            "level": "scans",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "semgrep": {
+                "levels": [
+                  "scans"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -1244,6 +2049,69 @@
     ],
     "static-analysis": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "clang-tidy": [
+                ".clang-tidy"
+              ]
+            },
+            "known": {
+              "Coverity Scan": {
+                "can": {
+                  "checks": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "clang-tidy": {
+                "can": {
+                  "checks": "clang-tidy (CMAKE_CXX_CLANG_TIDY, checks chosen in a .clang-tidy)"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "cppcheck": {
+                "can": {
+                  "checks": "cppcheck --error-exitcode=1 (CMAKE_CXX_CPPCHECK)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "scan-build": {
+                "can": {
+                  "checks": "scan-build --status-bugs (the Clang Static Analyzer)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "C++",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "clang-tidy": {
+                "levels": [
+                  "checks"
+                ],
+                "read": []
+              },
+              "cppcheck": {
+                "levels": [
+                  "checks"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -1272,7 +2140,7 @@
               },
               "cppcheck": {
                 "can": {
-                  "checks": "cppcheck (CMAKE_CXX_CPPCHECK)"
+                  "checks": "cppcheck --error-exitcode=1 (CMAKE_CXX_CPPCHECK)"
                 },
                 "needs_definition": false,
                 "required": false
@@ -1308,6 +2176,45 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "cmake-lint": {
+                "can": {
+                  "checks": "cmake-lint CMakeLists.txt"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "cmakelint": {
+                "can": {
+                  "checks": "cmakelint CMakeLists.txt"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "CMake",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "cmakelint": {
+                "levels": [
+                  "checks"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "CMake",
         "units": [
@@ -1350,6 +2257,106 @@
     ],
     "tests": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "ctest": [
+                "test/CMakeLists.txt",
+                "fuzz_test/CMakeLists.txt"
+              ]
+            },
+            "known": {
+              "PostgreSQL TAP tests": {
+                "can": {
+                  "runs": ""
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "R CMD check": {
+                "can": {
+                  "runs": ""
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "a test executable": {
+                "can": {
+                  "runs": "a test executable"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "a test script": {
+                "can": {
+                  "runs": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "bazel test": {
+                "can": {
+                  "runs": "bazel test"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "ctest": {
+                "can": {
+                  "runs": "ctest"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "make check": {
+                "can": {
+                  "runs": "make check"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "make test": {
+                "can": {
+                  "runs": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "meson test": {
+                "can": {
+                  "runs": "meson test"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "pg_regress": {
+                "can": {
+                  "runs": ""
+                },
+                "needs_definition": true,
+                "required": false
+              }
+            },
+            "language": "C++",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "ctest": {
+                "levels": [
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -1453,6 +2460,33 @@
     ],
     "top-level-guard": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "PROJECT_IS_TOP_LEVEL": [
+                    "CMakeLists.txt"
+                  ]
+                },
+                "missing": [
+                  "CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR",
+                  "CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME",
+                  "meson.is_subproject()"
+                ]
+              }
+            ],
+            "language": "C++",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "top-level-guard",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -1483,6 +2517,23 @@
     ],
     "type-checking": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "C++",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -1521,6 +2572,47 @@
     ],
     "warnings-as-errors": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": "clang",
+                "found": {
+                  "-Werror": [
+                    "CI (.github/workflows/ci.yml)",
+                    "CMakeLists.txt (when WARNINGS_AS_ERRORS)"
+                  ]
+                },
+                "missing": []
+              },
+              {
+                "compiler": "gcc",
+                "found": {
+                  "-Werror": [
+                    "CI (.github/workflows/ci.yml)",
+                    "CMakeLists.txt (when WARNINGS_AS_ERRORS)"
+                  ]
+                },
+                "missing": []
+              },
+              {
+                "compiler": "msvc",
+                "found": {},
+                "missing": [
+                  "/WX"
+                ]
+              }
+            ],
+            "language": "C++",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "warnings-as-errors",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C++",
         "units": [
@@ -1563,6 +2655,30 @@
         ]
       },
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "cmake -Werror=dev": [
+                    "CI (.github/workflows/ci.yml)",
+                    "CI (.github/workflows/codeql-analysis.yml)"
+                  ]
+                },
+                "missing": []
+              }
+            ],
+            "language": "CMake",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "warnings-as-errors",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "CMake",
         "units": [
@@ -1608,13 +2724,32 @@
       },
       {
         "auxiliary": {},
-        "language": "YAML",
+        "language": "JSON",
         "units": [
           {
             "answer": "yes",
             "checked_by": [
               "check-jsonschema"
             ],
+            "language": "JSON",
+            "parsed": [
+              "renovate.json"
+            ],
+            "problems": [],
+            "test_data": [],
+            "test_problems": [],
+            "unit": ".",
+            "unread": {}
+          }
+        ]
+      },
+      {
+        "auxiliary": {},
+        "language": "YAML",
+        "units": [
+          {
+            "answer": "yes",
+            "checked_by": [],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -1633,6 +2768,88 @@
       }
     ]
   },
+  "notes": [
+    {
+      "check": "file-soundness",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "the project holds no binary or asset files (images, PDFs, fonts, media, archives)",
+      "unit": null
+    },
+    {
+      "check": "link-check",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C++",
+      "unit": null
+    },
+    {
+      "check": "migration-safety",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C++",
+      "unit": null
+    },
+    {
+      "check": "schema-compatibility",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C++",
+      "unit": null
+    },
+    {
+      "check": "schema-declared",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C++",
+      "unit": null
+    },
+    {
+      "check": "schema-examples",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C++",
+      "unit": null
+    },
+    {
+      "check": "type-checking",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C++",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (spelling in code and comments): typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (licence and copyright headers): reuse lint: every file says its licence and copyright, so reusing a file keeps its terms",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (commit message lint): gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on",
+      "unit": null
+    }
+  ],
   "results": {
     "action-pinning": {
       "details": [],
@@ -1701,24 +2918,25 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "5 YAML files parse, and CI checks them with check-jsonschema",
+      "message": "JSON: 1 JSON file parses, and CI checks it with check-jsonschema; YAML: 5 YAML files parse, and CI reads them with GitHub Actions, check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {
       "details": [],
-      "message": "not applicable to C++",
-      "status": "SKIP"
+      "message": "CI audits the dependencies with osv-scanner",
+      "status": "PASS"
     },
     "dependency-management": {
       "details": [],
-      "message": "dependencies are declared in cmake/Dependencies.cmake (FetchContent)",
+      "message": "dependencies are declared in cmake/Dependencies.cmake, conanfile.txt (Conan, FetchContent)",
       "status": "PASS"
     },
     "dependency-updates": {
       "details": [
-        ".github/dependabot.yml"
+        "GitHub Actions and packages: .github/dependabot.yml",
+        "GitHub Actions and packages: renovate.json"
       ],
-      "message": "the references are updated by Dependabot (github-actions)",
+      "message": "packages: the dependencies are updated by Renovate; GitHub Actions: the references are updated by Dependabot (github-actions)",
       "status": "PASS"
     },
     "file-soundness": {
@@ -1799,8 +3017,7 @@
         ".github/workflows/ci.yml: test (windows-latest, msvc, Debug, ON): windows / msvc",
         ".github/workflows/ci.yml: test (windows-latest, msvc, Debug, OFF): windows / msvc",
         ".github/workflows/ci.yml: format: linux / gcc (runner default)",
-        ".github/workflows/codeql-analysis.yml: analyze: linux / gcc (runner default)",
-        ".github/workflows/copy-paste-detection.yml: cpd: linux / gcc (runner default)"
+        ".github/workflows/codeql-analysis.yml: analyze: linux / gcc (runner default)"
       ],
       "message": "CI covers 3 OSes (linux, macos, windows), 3 compilers (clang, gcc, msvc), 5 combinations",
       "status": "PASS"
@@ -1832,7 +3049,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 files with a published schema",
+      "message": "CI validates all 3 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1853,11 +3070,6 @@
     "static-analysis": {
       "details": [],
       "message": "CMake: cmakelint runs; C++: clang-tidy (.clang-tidy) and cppcheck run",
-      "status": "PASS"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
       "status": "PASS"
     },
     "tests-run": {

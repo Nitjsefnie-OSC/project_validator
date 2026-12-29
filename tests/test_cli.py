@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -136,13 +137,20 @@ class CliTests(unittest.TestCase):
                     [entry["check"] for entry in json_output(output, "results")], ["ci-present", "coverage"]
                 )
 
+    def test_the_json_holds_the_score_only_when_asked(self) -> None:
+        with temp_project(BARE_PROJECT) as root:
+            for extra, keys in (((), ["format", "version", "results", "about", "notes"]), (("--score",), ["score"])):
+                with self.subTest(extra=extra):
+                    output = run_cli("--format", "json", "--only", "ci-present", *extra, str(root))[1]
+                    self.assertEqual(list(json.loads(output))[-len(keys) :], keys)
+
     def test_an_unknown_answer_is_an_error_unless_allowed(self) -> None:
         # Jenkinsfiles are scanned heuristically, so what their jobs run is not known for certain.
         files = {"main.c": "int main(void) { return 0; }\n", "Jenkinsfile": "sh 'gcovr'\n"}
         with temp_project(files) as root:
             code, output, _ = run_cli("--only", "coverage", str(root))
             self.assertEqual(code, EXIT_FAILURE)
-            self.assertIn("[ERROR] coverage: whether CI measures branch coverage is unknown", output)
+            self.assertIn("[UNKNOWN] coverage: whether CI measures branch coverage is unknown", output)
             code, output, _ = run_cli("--only", "coverage", "--allow-unknown", str(root))
             self.assertEqual(code, EXIT_FAILURE)
             self.assertIn("[FAIL] coverage: no branch coverage measurement found in what CI runs", output)
@@ -151,7 +159,7 @@ class CliTests(unittest.TestCase):
         for layout in PROJECT_LAYOUTS:
             with layout_project(self, layout, BARE_PROJECT) as root:
                 results = json_output(run_cli("--format", "json", str(root))[1], "results")
-                failing = ",".join(entry["check"] for entry in results if entry["status"] in ("FAIL", "ERROR"))
+                failing = ",".join(entry["check"] for entry in results if entry["status"] in ("FAIL", "UNKNOWN"))
                 self.assertEqual(run_cli("--skip", failing, str(root))[0], EXIT_SUCCESS)
 
     def test_a_failing_extractor_is_one_error_on_stderr_and_fails_the_run(self) -> None:
@@ -162,7 +170,7 @@ class CliTests(unittest.TestCase):
             with patch("project_validator.facts.structure.structure_facts", failing):
                 code, output, errors = run_cli(str(root))
             self.assertEqual(code, EXIT_FAILURE)
-            self.assertIn("[ERROR] coverage: not judged: the facts could not be extracted", output)
+            self.assertIn("[UNKNOWN] coverage: not judged: the facts could not be extracted", output)
             cause = "error: the facts could not be extracted: the project's structure raised RuntimeError: boom"
             self.assertEqual(errors.count(cause), 1)
             self.assertEqual(errors.count("Traceback (most recent call last)"), 1)
@@ -371,8 +379,17 @@ class ListTests(unittest.TestCase):
         self.assertIn(f"| {linked('code-formatting')} | — | ✅ ruff format |", output)
         self.assertIn(f"| {linked('fuzz-testing')} | — | ✅ atheris |", output)
         self.assertIn(f"| {linked('data-wellformed')} | ✅ | — |", output)
-        self.assertIn("\n## Results by ecosystem\n\n| Check | Data | Python |\n", output)
+        self.assertIn("\n## Results by ecosystem\n\n| Check | Data | Python | Python (tests only) |\n", output)
         self.assertIn("\n## Whole project\n", output)
+
+    def test_markdown_links_files_on_github_names_each_section_and_scores_only_when_asked(self) -> None:
+        github = {"GITHUB_SERVER_URL": "https://github.com", "GITHUB_REPOSITORY": "o/r", "GITHUB_SHA": "abc"}
+        with mock.patch.dict(os.environ, github):
+            _, output, _ = run_cli("--format", "markdown", str(FIXTURES / "bare_python"))
+        self.assertIn("([pyproject.toml](https://github.com/o/r/blob/abc/pyproject.toml))", output)
+        self.assertIn("\n**About the project (shown, never judged)**\n", output)
+        self.assertIn("\n**Notes**\n", output)
+        self.assertNotIn("## Score", output)
 
     def test_list_as_json_is_the_check_list(self) -> None:
         code, output, _ = run_cli("--list", "--format", "json")

@@ -12,7 +12,13 @@ from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.type_checking import type_checking
 from project_validator.core import Check, Status
-from tests.support import GITHUB_WORKFLOW, checked_with_steps, make_context, temp_project
+from project_validator.ecosystems.javascript.analysis import TSC
+from project_validator.facts import Command
+from project_validator.facts.analysis import ANALYSIS, TYPE_CHECK, Strictness
+from project_validator.facts.tools import Run, claimed_by
+from project_validator.questions import runs_of
+from project_validator.questions.reach import reach, selected
+from tests.support import GITHUB_WORKFLOW, checked_with_steps, ci, github_job, make_context, temp_project
 
 _TS = {"package.json": json.dumps({"name": "app"}), "tsconfig.json": "{}", "src/a.ts": "export const a = 1;\n"}
 _JUNIT = (
@@ -85,6 +91,26 @@ class VitestTypecheckTests(unittest.TestCase):
         plain = _units(type_checking, tests, "npx vitest run", language="TypeScript")
         self.assertNotEqual(plain, {".": Status.PASS})
 
+    def _runs(self, files: dict[str, str], line: str) -> list[Run]:
+        with temp_project({**files, **github_job("ubuntu-latest", line)}) as root:
+            facts = make_context(root).facts
+        return [run for command in facts.of(Command) if (run := claimed_by(TSC, command, facts)) is not None]
+
+    def test_vitest_type_checks_its_units_as_strict_as_the_tsconfig_where_it_runs(self) -> None:
+        web = {"web/package.json": json.dumps({"name": "w"}), "web/src/a.test-d.ts": "export const a = 1;\n"}
+        for tsconfig, strict in (('{"compilerOptions": {"strict": true}}', True), ("{}", False)):
+            with self.subTest(strict=strict):
+                files = {**_TS, **web, "web/tsconfig.json": tsconfig}
+                [run] = self._runs(files, "cd web && npx vitest run --typecheck")
+                self.assertEqual((Strictness.STRICT in run.provides[TYPE_CHECK], run.paths), (strict, ("web",)))
+                self.assertEqual(tuple(run.read), ("web/tsconfig.json",) if strict else ())
+
+    def test_lab_s_types_option_type_checks_strictly(self) -> None:
+        for line in ("npx lab -Y", "npx lab --types"):
+            with self.subTest(line=line):
+                [run] = self._runs(_TS, line)
+                self.assertEqual(run.provides[TYPE_CHECK], frozenset({Strictness.CHECKS, Strictness.STRICT}))
+
 
 _GO_TEST = 'package {0}\n\nimport "testing"\n\nfunc Test{1}(t *testing.T) {{ if {1}() != {2} {{ t.Fatal() }} }}\n'
 
@@ -104,6 +130,12 @@ class GoModulesTests(unittest.TestCase):
     def test_a_nested_module_is_not_reached_from_the_root(self) -> None:
         found = _units(tests_run, self._FILES, "go test ./...", language="Go")
         self.assertEqual((found.get("."), found.get("tools")), (Status.PASS, Status.FAIL))
+
+    def test_a_nested_unit_of_another_build_system_is_no_module_boundary(self) -> None:
+        """web/ is an npm package, not a Go module: the root's `./...` reaches its Go code."""
+        files = {**self._FILES, "web/package.json": '{"name": "web"}', "web/c.go": "package web\n"}
+        found = _units(tests_run, files, "go test ./...", language="Go")
+        self.assertEqual(found.get("web"), Status.PASS)
 
     def test_a_go_work_joins_them(self) -> None:
         files = {**self._FILES, "go.work": "go 1.22\n\nuse (\n\t.\n\t./tools\n)\n"}
@@ -171,3 +203,21 @@ class MavenProjectsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SelectedTests(unittest.TestCase):
+    """Which code an answer is about by what named it (#714)."""
+
+    def test_none_is_every_file_names_pick_their_own_and_none_named_is_the_products(self) -> None:
+        self.assertEqual([selected(name, None) for name in ("", "tools/")], [True, True])
+        self.assertEqual([selected(name, ("tools/",)) for name in ("", "tools/", "docs/")], [False, True, False])
+        self.assertEqual([selected(name, ()) for name in ("", "tools/")], [True, False])
+
+
+class EmptyCodeTests(unittest.TestCase):
+    def test_runs_whose_files_are_not_read_reach_all_of_code_with_no_lines(self) -> None:
+        """Nothing is missed of code with no lines, however its runs reach it: no share to give (#757)."""
+        files = {"pyproject.toml": "[project]\nname = 'app'\n", "src/app.py": "", **ci("ruff check $FILES")}
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        self.assertIsNone(reach("Python", ".", facts, runs_of(ANALYSIS, "Python", ".", facts)))

@@ -34,7 +34,7 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 38,
+      "lines": 41,
       "origin": ".github/workflows/ci.yml",
       "role": "ci"
     },
@@ -113,8 +113,8 @@
       "kind": "AuxiliaryCode",
       "named": [],
       "origin": ".",
-      "primary": [],
-      "stray": []
+      "own": [],
+      "primary": []
     },
     {
       "build_systems": [
@@ -547,7 +547,6 @@
         "pipx",
         "run",
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -559,7 +558,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[0]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -569,7 +568,6 @@
       "advisory": "",
       "argv": [
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -581,13 +579,34 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[0]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)"
       ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "git",
+        "diff",
+        "--exit-code"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[0]",
+      "kind": "Command",
+      "line": "git diff --exit-code",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
     },
     {
       "advisory": "",
@@ -605,7 +624,7 @@
       "job": ".github/workflows/ci.yml:gfortran[0]",
       "kind": "Command",
       "line": "pip install fortitude-lint",
-      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -625,7 +644,7 @@
       "job": ".github/workflows/ci.yml:gfortran[0]",
       "kind": "Command",
       "line": "fortitude check",
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -647,7 +666,7 @@
       "job": ".github/workflows/ci.yml:gfortran[0]",
       "kind": "Command",
       "line": "pipx install gersemi cmakelint",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -668,7 +687,50 @@
       "job": ".github/workflows/ci.yml:gfortran[0]",
       "kind": "Command",
       "line": "gersemi --check .",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "meson",
+        "format",
+        "--check-only",
+        "-r"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[0]",
+      "kind": "Command",
+      "line": "meson format --check-only -r",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "muon",
+        "analyze",
+        "-Werror"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[0]",
+      "kind": "Command",
+      "line": "muon analyze -Werror",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -689,7 +751,7 @@
       "job": ".github/workflows/ci.yml:gfortran[0]",
       "kind": "Command",
       "line": "cmakelint CMakeLists.txt cmake/*.cmake",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.gfortran.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -715,7 +777,7 @@
       "job": ".github/workflows/ci.yml:gfortran[0]",
       "kind": "Command",
       "line": "fpm test --compiler gfortran --profile debug --flag \"-Wall -Wextra -Wpedantic -Wimplicit-interface -Werror -std=f2018 -fhardened --coverage \"",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -740,7 +802,7 @@
       "job": ".github/workflows/ci.yml:gfortran[0]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -763,11 +825,11 @@
       "job": ".github/workflows/ci.yml:gfortran[0]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -831,7 +893,6 @@
         "pipx",
         "run",
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -843,7 +904,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[1]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -853,7 +914,6 @@
       "advisory": "",
       "argv": [
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -865,13 +925,34 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[1]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)"
       ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "git",
+        "diff",
+        "--exit-code"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[1]",
+      "kind": "Command",
+      "line": "git diff --exit-code",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
     },
     {
       "advisory": "",
@@ -889,7 +970,7 @@
       "job": ".github/workflows/ci.yml:gfortran[1]",
       "kind": "Command",
       "line": "pip install fortitude-lint",
-      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -909,7 +990,7 @@
       "job": ".github/workflows/ci.yml:gfortran[1]",
       "kind": "Command",
       "line": "fortitude check",
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -931,7 +1012,7 @@
       "job": ".github/workflows/ci.yml:gfortran[1]",
       "kind": "Command",
       "line": "pipx install gersemi cmakelint",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -952,7 +1033,50 @@
       "job": ".github/workflows/ci.yml:gfortran[1]",
       "kind": "Command",
       "line": "gersemi --check .",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "meson",
+        "format",
+        "--check-only",
+        "-r"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[1]",
+      "kind": "Command",
+      "line": "meson format --check-only -r",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "muon",
+        "analyze",
+        "-Werror"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[1]",
+      "kind": "Command",
+      "line": "muon analyze -Werror",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -973,7 +1097,7 @@
       "job": ".github/workflows/ci.yml:gfortran[1]",
       "kind": "Command",
       "line": "cmakelint CMakeLists.txt cmake/*.cmake",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.gfortran.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -999,7 +1123,7 @@
       "job": ".github/workflows/ci.yml:gfortran[1]",
       "kind": "Command",
       "line": "fpm test --compiler gfortran --profile debug --flag \"-Wall -Wextra -Wpedantic -Wimplicit-interface -Werror -std=f2018 -fhardened --coverage -fsanitize=address,undefined\"",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1024,7 +1148,7 @@
       "job": ".github/workflows/ci.yml:gfortran[1]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1047,11 +1171,11 @@
       "job": ".github/workflows/ci.yml:gfortran[1]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -1115,7 +1239,6 @@
         "pipx",
         "run",
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -1127,7 +1250,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[2]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -1137,7 +1260,6 @@
       "advisory": "",
       "argv": [
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -1149,13 +1271,34 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[2]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)"
       ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "git",
+        "diff",
+        "--exit-code"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[2]",
+      "kind": "Command",
+      "line": "git diff --exit-code",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
     },
     {
       "advisory": "",
@@ -1173,7 +1316,7 @@
       "job": ".github/workflows/ci.yml:gfortran[2]",
       "kind": "Command",
       "line": "pip install fortitude-lint",
-      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1193,7 +1336,7 @@
       "job": ".github/workflows/ci.yml:gfortran[2]",
       "kind": "Command",
       "line": "fortitude check",
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1215,7 +1358,7 @@
       "job": ".github/workflows/ci.yml:gfortran[2]",
       "kind": "Command",
       "line": "pipx install gersemi cmakelint",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1236,7 +1379,50 @@
       "job": ".github/workflows/ci.yml:gfortran[2]",
       "kind": "Command",
       "line": "gersemi --check .",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "meson",
+        "format",
+        "--check-only",
+        "-r"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[2]",
+      "kind": "Command",
+      "line": "meson format --check-only -r",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "muon",
+        "analyze",
+        "-Werror"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[2]",
+      "kind": "Command",
+      "line": "muon analyze -Werror",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1257,7 +1443,7 @@
       "job": ".github/workflows/ci.yml:gfortran[2]",
       "kind": "Command",
       "line": "cmakelint CMakeLists.txt cmake/*.cmake",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.gfortran.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1283,7 +1469,7 @@
       "job": ".github/workflows/ci.yml:gfortran[2]",
       "kind": "Command",
       "line": "fpm test --compiler gfortran --profile release --flag \"-Wall -Wextra -Wpedantic -Wimplicit-interface -Werror -std=f2018 -fhardened --coverage \"",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1308,7 +1494,7 @@
       "job": ".github/workflows/ci.yml:gfortran[2]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1331,11 +1517,11 @@
       "job": ".github/workflows/ci.yml:gfortran[2]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -1399,7 +1585,6 @@
         "pipx",
         "run",
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -1411,7 +1596,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[3]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -1421,7 +1606,6 @@
       "advisory": "",
       "argv": [
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -1433,13 +1617,34 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[3]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)"
       ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "git",
+        "diff",
+        "--exit-code"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[3]",
+      "kind": "Command",
+      "line": "git diff --exit-code",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
     },
     {
       "advisory": "",
@@ -1457,7 +1662,7 @@
       "job": ".github/workflows/ci.yml:gfortran[3]",
       "kind": "Command",
       "line": "pip install fortitude-lint",
-      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1477,7 +1682,7 @@
       "job": ".github/workflows/ci.yml:gfortran[3]",
       "kind": "Command",
       "line": "fortitude check",
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1499,7 +1704,7 @@
       "job": ".github/workflows/ci.yml:gfortran[3]",
       "kind": "Command",
       "line": "pipx install gersemi cmakelint",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1520,7 +1725,50 @@
       "job": ".github/workflows/ci.yml:gfortran[3]",
       "kind": "Command",
       "line": "gersemi --check .",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "meson",
+        "format",
+        "--check-only",
+        "-r"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[3]",
+      "kind": "Command",
+      "line": "meson format --check-only -r",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "muon",
+        "analyze",
+        "-Werror"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[3]",
+      "kind": "Command",
+      "line": "muon analyze -Werror",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1541,7 +1789,7 @@
       "job": ".github/workflows/ci.yml:gfortran[3]",
       "kind": "Command",
       "line": "cmakelint CMakeLists.txt cmake/*.cmake",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.gfortran.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1567,7 +1815,7 @@
       "job": ".github/workflows/ci.yml:gfortran[3]",
       "kind": "Command",
       "line": "fpm test --compiler gfortran --profile release --flag \"-Wall -Wextra -Wpedantic -Wimplicit-interface -Werror -std=f2018 -fhardened --coverage -fsanitize=address,undefined\"",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1592,7 +1840,7 @@
       "job": ".github/workflows/ci.yml:gfortran[3]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1615,11 +1863,11 @@
       "job": ".github/workflows/ci.yml:gfortran[3]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -1683,7 +1931,6 @@
         "pipx",
         "run",
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -1695,7 +1942,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[4]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -1705,7 +1952,6 @@
       "advisory": "",
       "argv": [
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -1717,13 +1963,34 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[4]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)"
       ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "git",
+        "diff",
+        "--exit-code"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[4]",
+      "kind": "Command",
+      "line": "git diff --exit-code",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
     },
     {
       "advisory": "",
@@ -1741,7 +2008,7 @@
       "job": ".github/workflows/ci.yml:gfortran[4]",
       "kind": "Command",
       "line": "pip install fortitude-lint",
-      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1761,7 +2028,7 @@
       "job": ".github/workflows/ci.yml:gfortran[4]",
       "kind": "Command",
       "line": "fortitude check",
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1783,7 +2050,7 @@
       "job": ".github/workflows/ci.yml:gfortran[4]",
       "kind": "Command",
       "line": "pipx install gersemi cmakelint",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1804,7 +2071,50 @@
       "job": ".github/workflows/ci.yml:gfortran[4]",
       "kind": "Command",
       "line": "gersemi --check .",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "meson",
+        "format",
+        "--check-only",
+        "-r"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[4]",
+      "kind": "Command",
+      "line": "meson format --check-only -r",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "muon",
+        "analyze",
+        "-Werror"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[4]",
+      "kind": "Command",
+      "line": "muon analyze -Werror",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1825,7 +2135,7 @@
       "job": ".github/workflows/ci.yml:gfortran[4]",
       "kind": "Command",
       "line": "cmakelint CMakeLists.txt cmake/*.cmake",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.gfortran.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1851,7 +2161,7 @@
       "job": ".github/workflows/ci.yml:gfortran[4]",
       "kind": "Command",
       "line": "fpm test --compiler gfortran --profile debug --flag \"-Wall -Wextra -Wpedantic -Wimplicit-interface -Werror -std=f2018 -fhardened --coverage \"",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1876,7 +2186,7 @@
       "job": ".github/workflows/ci.yml:gfortran[4]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1899,11 +2209,11 @@
       "job": ".github/workflows/ci.yml:gfortran[4]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -1967,7 +2277,6 @@
         "pipx",
         "run",
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -1979,7 +2288,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[5]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -1989,7 +2298,6 @@
       "advisory": "",
       "argv": [
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -2001,13 +2309,34 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[5]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)"
       ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "git",
+        "diff",
+        "--exit-code"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[5]",
+      "kind": "Command",
+      "line": "git diff --exit-code",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
     },
     {
       "advisory": "",
@@ -2025,7 +2354,7 @@
       "job": ".github/workflows/ci.yml:gfortran[5]",
       "kind": "Command",
       "line": "pip install fortitude-lint",
-      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2045,7 +2374,7 @@
       "job": ".github/workflows/ci.yml:gfortran[5]",
       "kind": "Command",
       "line": "fortitude check",
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2067,7 +2396,7 @@
       "job": ".github/workflows/ci.yml:gfortran[5]",
       "kind": "Command",
       "line": "pipx install gersemi cmakelint",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2088,7 +2417,50 @@
       "job": ".github/workflows/ci.yml:gfortran[5]",
       "kind": "Command",
       "line": "gersemi --check .",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "meson",
+        "format",
+        "--check-only",
+        "-r"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[5]",
+      "kind": "Command",
+      "line": "meson format --check-only -r",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "muon",
+        "analyze",
+        "-Werror"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[5]",
+      "kind": "Command",
+      "line": "muon analyze -Werror",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2109,7 +2481,7 @@
       "job": ".github/workflows/ci.yml:gfortran[5]",
       "kind": "Command",
       "line": "cmakelint CMakeLists.txt cmake/*.cmake",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.gfortran.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2135,7 +2507,7 @@
       "job": ".github/workflows/ci.yml:gfortran[5]",
       "kind": "Command",
       "line": "fpm test --compiler gfortran --profile debug --flag \"-Wall -Wextra -Wpedantic -Wimplicit-interface -Werror -std=f2018 -fhardened --coverage -fsanitize=address,undefined\"",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2160,7 +2532,7 @@
       "job": ".github/workflows/ci.yml:gfortran[5]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2183,11 +2555,11 @@
       "job": ".github/workflows/ci.yml:gfortran[5]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -2251,7 +2623,6 @@
         "pipx",
         "run",
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -2263,7 +2634,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[6]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -2273,7 +2644,6 @@
       "advisory": "",
       "argv": [
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -2285,13 +2655,34 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[6]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)"
       ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "git",
+        "diff",
+        "--exit-code"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[6]",
+      "kind": "Command",
+      "line": "git diff --exit-code",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
     },
     {
       "advisory": "",
@@ -2309,7 +2700,7 @@
       "job": ".github/workflows/ci.yml:gfortran[6]",
       "kind": "Command",
       "line": "pip install fortitude-lint",
-      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2329,7 +2720,7 @@
       "job": ".github/workflows/ci.yml:gfortran[6]",
       "kind": "Command",
       "line": "fortitude check",
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2351,7 +2742,7 @@
       "job": ".github/workflows/ci.yml:gfortran[6]",
       "kind": "Command",
       "line": "pipx install gersemi cmakelint",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2372,7 +2763,50 @@
       "job": ".github/workflows/ci.yml:gfortran[6]",
       "kind": "Command",
       "line": "gersemi --check .",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "meson",
+        "format",
+        "--check-only",
+        "-r"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[6]",
+      "kind": "Command",
+      "line": "meson format --check-only -r",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "muon",
+        "analyze",
+        "-Werror"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[6]",
+      "kind": "Command",
+      "line": "muon analyze -Werror",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2393,7 +2827,7 @@
       "job": ".github/workflows/ci.yml:gfortran[6]",
       "kind": "Command",
       "line": "cmakelint CMakeLists.txt cmake/*.cmake",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.gfortran.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2419,7 +2853,7 @@
       "job": ".github/workflows/ci.yml:gfortran[6]",
       "kind": "Command",
       "line": "fpm test --compiler gfortran --profile release --flag \"-Wall -Wextra -Wpedantic -Wimplicit-interface -Werror -std=f2018 -fhardened --coverage \"",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2444,7 +2878,7 @@
       "job": ".github/workflows/ci.yml:gfortran[6]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2467,11 +2901,11 @@
       "job": ".github/workflows/ci.yml:gfortran[6]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -2535,7 +2969,6 @@
         "pipx",
         "run",
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -2547,7 +2980,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[7]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -2557,7 +2990,6 @@
       "advisory": "",
       "argv": [
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -2569,13 +3001,34 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[7]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)"
       ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "git",
+        "diff",
+        "--exit-code"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[7]",
+      "kind": "Command",
+      "line": "git diff --exit-code",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
     },
     {
       "advisory": "",
@@ -2593,7 +3046,7 @@
       "job": ".github/workflows/ci.yml:gfortran[7]",
       "kind": "Command",
       "line": "pip install fortitude-lint",
-      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2613,7 +3066,7 @@
       "job": ".github/workflows/ci.yml:gfortran[7]",
       "kind": "Command",
       "line": "fortitude check",
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2635,7 +3088,7 @@
       "job": ".github/workflows/ci.yml:gfortran[7]",
       "kind": "Command",
       "line": "pipx install gersemi cmakelint",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2656,7 +3109,50 @@
       "job": ".github/workflows/ci.yml:gfortran[7]",
       "kind": "Command",
       "line": "gersemi --check .",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "meson",
+        "format",
+        "--check-only",
+        "-r"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[7]",
+      "kind": "Command",
+      "line": "meson format --check-only -r",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "muon",
+        "analyze",
+        "-Werror"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[7]",
+      "kind": "Command",
+      "line": "muon analyze -Werror",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2677,7 +3173,7 @@
       "job": ".github/workflows/ci.yml:gfortran[7]",
       "kind": "Command",
       "line": "cmakelint CMakeLists.txt cmake/*.cmake",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.gfortran.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2703,7 +3199,7 @@
       "job": ".github/workflows/ci.yml:gfortran[7]",
       "kind": "Command",
       "line": "fpm test --compiler gfortran --profile release --flag \"-Wall -Wextra -Wpedantic -Wimplicit-interface -Werror -std=f2018 -fhardened --coverage -fsanitize=address,undefined\"",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2728,7 +3224,7 @@
       "job": ".github/workflows/ci.yml:gfortran[7]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2751,11 +3247,11 @@
       "job": ".github/workflows/ci.yml:gfortran[7]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -2819,7 +3315,6 @@
         "pipx",
         "run",
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -2831,7 +3326,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[8]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -2841,7 +3336,6 @@
       "advisory": "",
       "argv": [
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -2853,13 +3347,34 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[8]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)"
       ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "git",
+        "diff",
+        "--exit-code"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[8]",
+      "kind": "Command",
+      "line": "git diff --exit-code",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
     },
     {
       "advisory": "",
@@ -2877,7 +3392,7 @@
       "job": ".github/workflows/ci.yml:gfortran[8]",
       "kind": "Command",
       "line": "pip install fortitude-lint",
-      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2897,7 +3412,7 @@
       "job": ".github/workflows/ci.yml:gfortran[8]",
       "kind": "Command",
       "line": "fortitude check",
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2919,7 +3434,7 @@
       "job": ".github/workflows/ci.yml:gfortran[8]",
       "kind": "Command",
       "line": "pipx install gersemi cmakelint",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2940,7 +3455,50 @@
       "job": ".github/workflows/ci.yml:gfortran[8]",
       "kind": "Command",
       "line": "gersemi --check .",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "meson",
+        "format",
+        "--check-only",
+        "-r"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[8]",
+      "kind": "Command",
+      "line": "meson format --check-only -r",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "muon",
+        "analyze",
+        "-Werror"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[8]",
+      "kind": "Command",
+      "line": "muon analyze -Werror",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2961,7 +3519,7 @@
       "job": ".github/workflows/ci.yml:gfortran[8]",
       "kind": "Command",
       "line": "cmakelint CMakeLists.txt cmake/*.cmake",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.gfortran.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2987,7 +3545,7 @@
       "job": ".github/workflows/ci.yml:gfortran[8]",
       "kind": "Command",
       "line": "fpm test --compiler gfortran --profile debug --flag \"-Wall -Wextra -Wpedantic -Wimplicit-interface -Werror -std=f2018 -fhardened --coverage \"",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3012,7 +3570,7 @@
       "job": ".github/workflows/ci.yml:gfortran[8]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3035,11 +3593,11 @@
       "job": ".github/workflows/ci.yml:gfortran[8]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -3103,7 +3661,6 @@
         "pipx",
         "run",
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -3115,7 +3672,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[9]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -3125,7 +3682,6 @@
       "advisory": "",
       "argv": [
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -3137,13 +3693,34 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[9]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)"
       ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "git",
+        "diff",
+        "--exit-code"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[9]",
+      "kind": "Command",
+      "line": "git diff --exit-code",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
     },
     {
       "advisory": "",
@@ -3161,7 +3738,7 @@
       "job": ".github/workflows/ci.yml:gfortran[9]",
       "kind": "Command",
       "line": "pip install fortitude-lint",
-      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3181,7 +3758,7 @@
       "job": ".github/workflows/ci.yml:gfortran[9]",
       "kind": "Command",
       "line": "fortitude check",
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3203,7 +3780,7 @@
       "job": ".github/workflows/ci.yml:gfortran[9]",
       "kind": "Command",
       "line": "pipx install gersemi cmakelint",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3224,7 +3801,50 @@
       "job": ".github/workflows/ci.yml:gfortran[9]",
       "kind": "Command",
       "line": "gersemi --check .",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "meson",
+        "format",
+        "--check-only",
+        "-r"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[9]",
+      "kind": "Command",
+      "line": "meson format --check-only -r",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "muon",
+        "analyze",
+        "-Werror"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[9]",
+      "kind": "Command",
+      "line": "muon analyze -Werror",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3245,7 +3865,7 @@
       "job": ".github/workflows/ci.yml:gfortran[9]",
       "kind": "Command",
       "line": "cmakelint CMakeLists.txt cmake/*.cmake",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.gfortran.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3271,7 +3891,7 @@
       "job": ".github/workflows/ci.yml:gfortran[9]",
       "kind": "Command",
       "line": "fpm test --compiler gfortran --profile debug --flag \"-Wall -Wextra -Wpedantic -Wimplicit-interface -Werror -std=f2018 -fhardened --coverage -fsanitize=address,undefined\"",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3296,7 +3916,7 @@
       "job": ".github/workflows/ci.yml:gfortran[9]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3319,11 +3939,11 @@
       "job": ".github/workflows/ci.yml:gfortran[9]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -3387,7 +4007,6 @@
         "pipx",
         "run",
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -3399,7 +4018,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[10]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -3409,7 +4028,6 @@
       "advisory": "",
       "argv": [
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -3421,13 +4039,34 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[10]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)"
       ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "git",
+        "diff",
+        "--exit-code"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[10]",
+      "kind": "Command",
+      "line": "git diff --exit-code",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
     },
     {
       "advisory": "",
@@ -3445,7 +4084,7 @@
       "job": ".github/workflows/ci.yml:gfortran[10]",
       "kind": "Command",
       "line": "pip install fortitude-lint",
-      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3465,7 +4104,7 @@
       "job": ".github/workflows/ci.yml:gfortran[10]",
       "kind": "Command",
       "line": "fortitude check",
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3487,7 +4126,7 @@
       "job": ".github/workflows/ci.yml:gfortran[10]",
       "kind": "Command",
       "line": "pipx install gersemi cmakelint",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3508,7 +4147,50 @@
       "job": ".github/workflows/ci.yml:gfortran[10]",
       "kind": "Command",
       "line": "gersemi --check .",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "meson",
+        "format",
+        "--check-only",
+        "-r"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[10]",
+      "kind": "Command",
+      "line": "meson format --check-only -r",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "muon",
+        "analyze",
+        "-Werror"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[10]",
+      "kind": "Command",
+      "line": "muon analyze -Werror",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3529,7 +4211,7 @@
       "job": ".github/workflows/ci.yml:gfortran[10]",
       "kind": "Command",
       "line": "cmakelint CMakeLists.txt cmake/*.cmake",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.gfortran.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3555,7 +4237,7 @@
       "job": ".github/workflows/ci.yml:gfortran[10]",
       "kind": "Command",
       "line": "fpm test --compiler gfortran --profile release --flag \"-Wall -Wextra -Wpedantic -Wimplicit-interface -Werror -std=f2018 -fhardened --coverage \"",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3580,7 +4262,7 @@
       "job": ".github/workflows/ci.yml:gfortran[10]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3603,11 +4285,11 @@
       "job": ".github/workflows/ci.yml:gfortran[10]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -3671,7 +4353,6 @@
         "pipx",
         "run",
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -3683,7 +4364,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[11]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -3693,7 +4374,6 @@
       "advisory": "",
       "argv": [
         "fprettify",
-        "--diff",
         "--recursive",
         "."
       ],
@@ -3705,13 +4385,34 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[11]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive .",
+      "line": "pipx run fprettify --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)"
       ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "git",
+        "diff",
+        "--exit-code"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[11]",
+      "kind": "Command",
+      "line": "git diff --exit-code",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
     },
     {
       "advisory": "",
@@ -3729,7 +4430,7 @@
       "job": ".github/workflows/ci.yml:gfortran[11]",
       "kind": "Command",
       "line": "pip install fortitude-lint",
-      "origin": ".github/workflows/ci.yml:17:9 (jobs.gfortran.steps[4].run)",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3749,7 +4450,7 @@
       "job": ".github/workflows/ci.yml:gfortran[11]",
       "kind": "Command",
       "line": "fortitude check",
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3771,7 +4472,7 @@
       "job": ".github/workflows/ci.yml:gfortran[11]",
       "kind": "Command",
       "line": "pipx install gersemi cmakelint",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3792,7 +4493,50 @@
       "job": ".github/workflows/ci.yml:gfortran[11]",
       "kind": "Command",
       "line": "gersemi --check .",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.gfortran.steps[7].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "meson",
+        "format",
+        "--check-only",
+        "-r"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[11]",
+      "kind": "Command",
+      "line": "meson format --check-only -r",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "muon",
+        "analyze",
+        "-Werror"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:gfortran[11]",
+      "kind": "Command",
+      "line": "muon analyze -Werror",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3813,7 +4557,7 @@
       "job": ".github/workflows/ci.yml:gfortran[11]",
       "kind": "Command",
       "line": "cmakelint CMakeLists.txt cmake/*.cmake",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.gfortran.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3839,7 +4583,7 @@
       "job": ".github/workflows/ci.yml:gfortran[11]",
       "kind": "Command",
       "line": "fpm test --compiler gfortran --profile release --flag \"-Wall -Wextra -Wpedantic -Wimplicit-interface -Werror -std=f2018 -fhardened --coverage -fsanitize=address,undefined\"",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3864,7 +4608,7 @@
       "job": ".github/workflows/ci.yml:gfortran[11]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3887,11 +4631,11 @@
       "job": ".github/workflows/ci.yml:gfortran[11]",
       "kind": "Command",
       "line": "pipx run gcovr --fail-under-branch 80 --xml coverage.xml",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -3908,7 +4652,7 @@
         "sanitizers": ""
       },
       "name": "ifx (ubuntu-latest, debug, )",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "linux",
       "provider": "GitHub Actions",
       "services": []
@@ -3920,7 +4664,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[0]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:32:9 (jobs.ifx.steps[0])",
+      "origin": ".github/workflows/ci.yml:35:9 (jobs.ifx.steps[0])",
       "requires": "",
       "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
@@ -3934,7 +4678,7 @@
       },
       "job": ".github/workflows/ci.yml:ifx[0]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:33:9 (jobs.ifx.steps[1])",
+      "origin": ".github/workflows/ci.yml:36:9 (jobs.ifx.steps[1])",
       "requires": "",
       "uses": "fortran-lang/setup-fortran@d2ba6ea44297a50407664a1b3f2b0f8a4b1e3a3b"
     },
@@ -3945,7 +4689,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[0]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:37:9 (jobs.ifx.steps[2])",
+      "origin": ".github/workflows/ci.yml:40:9 (jobs.ifx.steps[2])",
       "requires": "",
       "uses": "fortran-lang/setup-fpm@d0b3d3d6d5d5a9a1e6b8c5d2f6a7b8c9d0e1f2a3"
     },
@@ -3970,7 +4714,7 @@
       "job": ".github/workflows/ci.yml:ifx[0]",
       "kind": "Command",
       "line": "fpm test --compiler ifx --profile debug --flag \"-warn all -warn errors -stand f18 -fstack-protector-strong -fcf-protection \"",
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3989,7 +4733,7 @@
         "sanitizers": "-fsanitize=address"
       },
       "name": "ifx (ubuntu-latest, debug, -fsanitize=address)",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "linux",
       "provider": "GitHub Actions",
       "services": []
@@ -4001,7 +4745,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[1]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:32:9 (jobs.ifx.steps[0])",
+      "origin": ".github/workflows/ci.yml:35:9 (jobs.ifx.steps[0])",
       "requires": "",
       "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
@@ -4015,7 +4759,7 @@
       },
       "job": ".github/workflows/ci.yml:ifx[1]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:33:9 (jobs.ifx.steps[1])",
+      "origin": ".github/workflows/ci.yml:36:9 (jobs.ifx.steps[1])",
       "requires": "",
       "uses": "fortran-lang/setup-fortran@d2ba6ea44297a50407664a1b3f2b0f8a4b1e3a3b"
     },
@@ -4026,7 +4770,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[1]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:37:9 (jobs.ifx.steps[2])",
+      "origin": ".github/workflows/ci.yml:40:9 (jobs.ifx.steps[2])",
       "requires": "",
       "uses": "fortran-lang/setup-fpm@d0b3d3d6d5d5a9a1e6b8c5d2f6a7b8c9d0e1f2a3"
     },
@@ -4051,7 +4795,7 @@
       "job": ".github/workflows/ci.yml:ifx[1]",
       "kind": "Command",
       "line": "fpm test --compiler ifx --profile debug --flag \"-warn all -warn errors -stand f18 -fstack-protector-strong -fcf-protection -fsanitize=address\"",
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -4070,7 +4814,7 @@
         "sanitizers": ""
       },
       "name": "ifx (ubuntu-latest, release, )",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "linux",
       "provider": "GitHub Actions",
       "services": []
@@ -4082,7 +4826,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[2]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:32:9 (jobs.ifx.steps[0])",
+      "origin": ".github/workflows/ci.yml:35:9 (jobs.ifx.steps[0])",
       "requires": "",
       "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
@@ -4096,7 +4840,7 @@
       },
       "job": ".github/workflows/ci.yml:ifx[2]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:33:9 (jobs.ifx.steps[1])",
+      "origin": ".github/workflows/ci.yml:36:9 (jobs.ifx.steps[1])",
       "requires": "",
       "uses": "fortran-lang/setup-fortran@d2ba6ea44297a50407664a1b3f2b0f8a4b1e3a3b"
     },
@@ -4107,7 +4851,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[2]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:37:9 (jobs.ifx.steps[2])",
+      "origin": ".github/workflows/ci.yml:40:9 (jobs.ifx.steps[2])",
       "requires": "",
       "uses": "fortran-lang/setup-fpm@d0b3d3d6d5d5a9a1e6b8c5d2f6a7b8c9d0e1f2a3"
     },
@@ -4132,7 +4876,7 @@
       "job": ".github/workflows/ci.yml:ifx[2]",
       "kind": "Command",
       "line": "fpm test --compiler ifx --profile release --flag \"-warn all -warn errors -stand f18 -fstack-protector-strong -fcf-protection \"",
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -4151,7 +4895,7 @@
         "sanitizers": "-fsanitize=address"
       },
       "name": "ifx (ubuntu-latest, release, -fsanitize=address)",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "linux",
       "provider": "GitHub Actions",
       "services": []
@@ -4163,7 +4907,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[3]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:32:9 (jobs.ifx.steps[0])",
+      "origin": ".github/workflows/ci.yml:35:9 (jobs.ifx.steps[0])",
       "requires": "",
       "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
@@ -4177,7 +4921,7 @@
       },
       "job": ".github/workflows/ci.yml:ifx[3]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:33:9 (jobs.ifx.steps[1])",
+      "origin": ".github/workflows/ci.yml:36:9 (jobs.ifx.steps[1])",
       "requires": "",
       "uses": "fortran-lang/setup-fortran@d2ba6ea44297a50407664a1b3f2b0f8a4b1e3a3b"
     },
@@ -4188,7 +4932,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[3]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:37:9 (jobs.ifx.steps[2])",
+      "origin": ".github/workflows/ci.yml:40:9 (jobs.ifx.steps[2])",
       "requires": "",
       "uses": "fortran-lang/setup-fpm@d0b3d3d6d5d5a9a1e6b8c5d2f6a7b8c9d0e1f2a3"
     },
@@ -4213,7 +4957,7 @@
       "job": ".github/workflows/ci.yml:ifx[3]",
       "kind": "Command",
       "line": "fpm test --compiler ifx --profile release --flag \"-warn all -warn errors -stand f18 -fstack-protector-strong -fcf-protection -fsanitize=address\"",
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -4232,7 +4976,7 @@
         "sanitizers": ""
       },
       "name": "ifx (windows-latest, debug, )",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "windows",
       "provider": "GitHub Actions",
       "services": []
@@ -4244,7 +4988,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[4]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:32:9 (jobs.ifx.steps[0])",
+      "origin": ".github/workflows/ci.yml:35:9 (jobs.ifx.steps[0])",
       "requires": "",
       "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
@@ -4258,7 +5002,7 @@
       },
       "job": ".github/workflows/ci.yml:ifx[4]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:33:9 (jobs.ifx.steps[1])",
+      "origin": ".github/workflows/ci.yml:36:9 (jobs.ifx.steps[1])",
       "requires": "",
       "uses": "fortran-lang/setup-fortran@d2ba6ea44297a50407664a1b3f2b0f8a4b1e3a3b"
     },
@@ -4269,7 +5013,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[4]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:37:9 (jobs.ifx.steps[2])",
+      "origin": ".github/workflows/ci.yml:40:9 (jobs.ifx.steps[2])",
       "requires": "",
       "uses": "fortran-lang/setup-fpm@d0b3d3d6d5d5a9a1e6b8c5d2f6a7b8c9d0e1f2a3"
     },
@@ -4294,7 +5038,7 @@
       "job": ".github/workflows/ci.yml:ifx[4]",
       "kind": "Command",
       "line": "fpm test --compiler ifx --profile debug --flag \"-warn all -warn errors -stand f18 -fstack-protector-strong -fcf-protection \"",
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -4313,7 +5057,7 @@
         "sanitizers": "-fsanitize=address"
       },
       "name": "ifx (windows-latest, debug, -fsanitize=address)",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "windows",
       "provider": "GitHub Actions",
       "services": []
@@ -4325,7 +5069,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[5]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:32:9 (jobs.ifx.steps[0])",
+      "origin": ".github/workflows/ci.yml:35:9 (jobs.ifx.steps[0])",
       "requires": "",
       "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
@@ -4339,7 +5083,7 @@
       },
       "job": ".github/workflows/ci.yml:ifx[5]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:33:9 (jobs.ifx.steps[1])",
+      "origin": ".github/workflows/ci.yml:36:9 (jobs.ifx.steps[1])",
       "requires": "",
       "uses": "fortran-lang/setup-fortran@d2ba6ea44297a50407664a1b3f2b0f8a4b1e3a3b"
     },
@@ -4350,7 +5094,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[5]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:37:9 (jobs.ifx.steps[2])",
+      "origin": ".github/workflows/ci.yml:40:9 (jobs.ifx.steps[2])",
       "requires": "",
       "uses": "fortran-lang/setup-fpm@d0b3d3d6d5d5a9a1e6b8c5d2f6a7b8c9d0e1f2a3"
     },
@@ -4375,7 +5119,7 @@
       "job": ".github/workflows/ci.yml:ifx[5]",
       "kind": "Command",
       "line": "fpm test --compiler ifx --profile debug --flag \"-warn all -warn errors -stand f18 -fstack-protector-strong -fcf-protection -fsanitize=address\"",
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -4394,7 +5138,7 @@
         "sanitizers": ""
       },
       "name": "ifx (windows-latest, release, )",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "windows",
       "provider": "GitHub Actions",
       "services": []
@@ -4406,7 +5150,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[6]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:32:9 (jobs.ifx.steps[0])",
+      "origin": ".github/workflows/ci.yml:35:9 (jobs.ifx.steps[0])",
       "requires": "",
       "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
@@ -4420,7 +5164,7 @@
       },
       "job": ".github/workflows/ci.yml:ifx[6]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:33:9 (jobs.ifx.steps[1])",
+      "origin": ".github/workflows/ci.yml:36:9 (jobs.ifx.steps[1])",
       "requires": "",
       "uses": "fortran-lang/setup-fortran@d2ba6ea44297a50407664a1b3f2b0f8a4b1e3a3b"
     },
@@ -4431,7 +5175,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[6]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:37:9 (jobs.ifx.steps[2])",
+      "origin": ".github/workflows/ci.yml:40:9 (jobs.ifx.steps[2])",
       "requires": "",
       "uses": "fortran-lang/setup-fpm@d0b3d3d6d5d5a9a1e6b8c5d2f6a7b8c9d0e1f2a3"
     },
@@ -4456,7 +5200,7 @@
       "job": ".github/workflows/ci.yml:ifx[6]",
       "kind": "Command",
       "line": "fpm test --compiler ifx --profile release --flag \"-warn all -warn errors -stand f18 -fstack-protector-strong -fcf-protection \"",
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -4475,7 +5219,7 @@
         "sanitizers": "-fsanitize=address"
       },
       "name": "ifx (windows-latest, release, -fsanitize=address)",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "windows",
       "provider": "GitHub Actions",
       "services": []
@@ -4487,7 +5231,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[7]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:32:9 (jobs.ifx.steps[0])",
+      "origin": ".github/workflows/ci.yml:35:9 (jobs.ifx.steps[0])",
       "requires": "",
       "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
@@ -4501,7 +5245,7 @@
       },
       "job": ".github/workflows/ci.yml:ifx[7]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:33:9 (jobs.ifx.steps[1])",
+      "origin": ".github/workflows/ci.yml:36:9 (jobs.ifx.steps[1])",
       "requires": "",
       "uses": "fortran-lang/setup-fortran@d2ba6ea44297a50407664a1b3f2b0f8a4b1e3a3b"
     },
@@ -4512,7 +5256,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:ifx[7]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:37:9 (jobs.ifx.steps[2])",
+      "origin": ".github/workflows/ci.yml:40:9 (jobs.ifx.steps[2])",
       "requires": "",
       "uses": "fortran-lang/setup-fpm@d0b3d3d6d5d5a9a1e6b8c5d2f6a7b8c9d0e1f2a3"
     },
@@ -4537,7 +5281,7 @@
       "job": ".github/workflows/ci.yml:ifx[7]",
       "kind": "Command",
       "line": "fpm test --compiler ifx --profile release --flag \"-warn all -warn errors -stand f18 -fstack-protector-strong -fcf-protection -fsanitize=address\"",
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -4737,22 +5481,6 @@
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
-      "compilers": [],
-      "configurations": [],
-      "default_compiler": false,
-      "ecosystems": [
-        "JSON Schema"
-      ],
-      "heuristic": false,
-      "job": ".github/workflows/ci-lint.yml:ci-lint",
-      "kind": "Job",
-      "name": ".github/workflows/ci-lint.yml: ci-lint",
-      "origin": ".github/workflows/ci-lint.yml:3:3 (jobs.ci-lint)",
-      "os": "linux",
-      "services": [],
-      "toolchains": []
-    },
-    {
       "compilers": [
         "gcc"
       ],
@@ -4768,7 +5496,11 @@
         "C++",
         "CMake",
         "Fortran",
+        "Meson",
         "Python"
+      ],
+      "fortran_compilers": [
+        "gcc"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:gfortran[0]",
@@ -4803,7 +5535,11 @@
         "C++",
         "CMake",
         "Fortran",
+        "Meson",
         "Python"
+      ],
+      "fortran_compilers": [
+        "gcc"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:gfortran[1]",
@@ -4835,7 +5571,11 @@
         "C++",
         "CMake",
         "Fortran",
+        "Meson",
         "Python"
+      ],
+      "fortran_compilers": [
+        "gcc"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:gfortran[2]",
@@ -4870,7 +5610,11 @@
         "C++",
         "CMake",
         "Fortran",
+        "Meson",
         "Python"
+      ],
+      "fortran_compilers": [
+        "gcc"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:gfortran[3]",
@@ -4902,7 +5646,11 @@
         "C++",
         "CMake",
         "Fortran",
+        "Meson",
         "Python"
+      ],
+      "fortran_compilers": [
+        "gcc"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:gfortran[4]",
@@ -4937,7 +5685,11 @@
         "C++",
         "CMake",
         "Fortran",
+        "Meson",
         "Python"
+      ],
+      "fortran_compilers": [
+        "gcc"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:gfortran[5]",
@@ -4969,7 +5721,11 @@
         "C++",
         "CMake",
         "Fortran",
+        "Meson",
         "Python"
+      ],
+      "fortran_compilers": [
+        "gcc"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:gfortran[6]",
@@ -5004,7 +5760,11 @@
         "C++",
         "CMake",
         "Fortran",
+        "Meson",
         "Python"
+      ],
+      "fortran_compilers": [
+        "gcc"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:gfortran[7]",
@@ -5036,7 +5796,11 @@
         "C++",
         "CMake",
         "Fortran",
+        "Meson",
         "Python"
+      ],
+      "fortran_compilers": [
+        "gcc"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:gfortran[8]",
@@ -5071,7 +5835,11 @@
         "C++",
         "CMake",
         "Fortran",
+        "Meson",
         "Python"
+      ],
+      "fortran_compilers": [
+        "gcc"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:gfortran[9]",
@@ -5103,7 +5871,11 @@
         "C++",
         "CMake",
         "Fortran",
+        "Meson",
         "Python"
+      ],
+      "fortran_compilers": [
+        "gcc"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:gfortran[10]",
@@ -5138,7 +5910,11 @@
         "C++",
         "CMake",
         "Fortran",
+        "Meson",
         "Python"
+      ],
+      "fortran_compilers": [
+        "gcc"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:gfortran[11]",
@@ -5168,11 +5944,14 @@
       "ecosystems": [
         "Fortran"
       ],
+      "fortran_compilers": [
+        "intel"
+      ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:ifx[0]",
       "kind": "Job",
       "name": ".github/workflows/ci.yml: ifx (ubuntu-latest, debug, )",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "linux",
       "services": [],
       "toolchains": []
@@ -5192,12 +5971,15 @@
       "default_compiler": false,
       "ecosystems": [
         "Fortran"
+      ],
+      "fortran_compilers": [
+        "intel"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:ifx[1]",
       "kind": "Job",
       "name": ".github/workflows/ci.yml: ifx (ubuntu-latest, debug, -fsanitize=address)",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "linux",
       "services": [],
       "toolchains": []
@@ -5215,12 +5997,15 @@
       "default_compiler": false,
       "ecosystems": [
         "Fortran"
+      ],
+      "fortran_compilers": [
+        "intel"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:ifx[2]",
       "kind": "Job",
       "name": ".github/workflows/ci.yml: ifx (ubuntu-latest, release, )",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "linux",
       "services": [],
       "toolchains": []
@@ -5240,12 +6025,15 @@
       "default_compiler": false,
       "ecosystems": [
         "Fortran"
+      ],
+      "fortran_compilers": [
+        "intel"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:ifx[3]",
       "kind": "Job",
       "name": ".github/workflows/ci.yml: ifx (ubuntu-latest, release, -fsanitize=address)",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "linux",
       "services": [],
       "toolchains": []
@@ -5263,12 +6051,15 @@
       "default_compiler": false,
       "ecosystems": [
         "Fortran"
+      ],
+      "fortran_compilers": [
+        "intel"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:ifx[4]",
       "kind": "Job",
       "name": ".github/workflows/ci.yml: ifx (windows-latest, debug, )",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "windows",
       "services": [],
       "toolchains": []
@@ -5289,11 +6080,14 @@
       "ecosystems": [
         "Fortran"
       ],
+      "fortran_compilers": [
+        "intel"
+      ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:ifx[5]",
       "kind": "Job",
       "name": ".github/workflows/ci.yml: ifx (windows-latest, debug, -fsanitize=address)",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "windows",
       "services": [],
       "toolchains": []
@@ -5312,11 +6106,14 @@
       "ecosystems": [
         "Fortran"
       ],
+      "fortran_compilers": [
+        "intel"
+      ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:ifx[6]",
       "kind": "Job",
       "name": ".github/workflows/ci.yml: ifx (windows-latest, release, )",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "windows",
       "services": [],
       "toolchains": []
@@ -5337,28 +6134,15 @@
       "ecosystems": [
         "Fortran"
       ],
+      "fortran_compilers": [
+        "intel"
+      ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:ifx[7]",
       "kind": "Job",
       "name": ".github/workflows/ci.yml: ifx (windows-latest, release, -fsanitize=address)",
-      "origin": ".github/workflows/ci.yml:24:3 (jobs.ifx)",
+      "origin": ".github/workflows/ci.yml:27:3 (jobs.ifx)",
       "os": "windows",
-      "services": [],
-      "toolchains": []
-    },
-    {
-      "compilers": [
-        "gcc"
-      ],
-      "configurations": [],
-      "default_compiler": true,
-      "ecosystems": [],
-      "heuristic": false,
-      "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
-      "kind": "Job",
-      "name": ".github/workflows/copy-paste-detection.yml: copy-paste-detection",
-      "origin": ".github/workflows/copy-paste-detection.yml:2:3 (jobs.copy-paste-detection)",
-      "os": "linux",
       "services": [],
       "toolchains": []
     },
@@ -5369,6 +6153,7 @@
       "ecosystems": [
         "Python"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/function-limits.yml:function-limits",
       "kind": "Job",
@@ -5400,6 +6185,7 @@
       "on": [],
       "only": null,
       "origin": ".github/dependabot.yml:3:5 (updates[0])",
+      "switched_off": "",
       "updater": "Dependabot"
     },
     {
@@ -5452,6 +6238,7 @@
       "reader": "license files"
     },
     {
+      "based_on": "",
       "declaration": false,
       "kind": "LicenseFile",
       "licenses": [
@@ -5564,6 +6351,11 @@
       "reader": "fortitude"
     },
     {
+      "kind": "ConfigurePreset",
+      "name": "ci",
+      "origin": "CMakePresets.json:configurePresets.ci"
+    },
+    {
       "heuristic": false,
       "key": "program",
       "kind": "Setting",
@@ -5616,7 +6408,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "paths": [],
       "provides": {
         "analysis": [
@@ -5646,7 +6438,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "paths": [
         "test"
       ],
@@ -5682,7 +6474,7 @@
         "Objective-C++"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "paths": [],
       "provides": {
         "coverage": [
@@ -5704,7 +6496,7 @@
       "unlanded": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -5752,7 +6544,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "paths": [],
       "provides": {
         "analysis": [
@@ -5782,7 +6574,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "paths": [
         "test"
       ],
@@ -5818,7 +6610,7 @@
         "Objective-C++"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "paths": [],
       "provides": {
         "coverage": [
@@ -5840,7 +6632,7 @@
       "unlanded": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -5888,7 +6680,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "paths": [],
       "provides": {
         "analysis": [
@@ -5918,7 +6710,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "paths": [
         "test"
       ],
@@ -5954,7 +6746,7 @@
         "Objective-C++"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "paths": [],
       "provides": {
         "coverage": [
@@ -5976,7 +6768,7 @@
       "unlanded": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -6024,7 +6816,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "paths": [],
       "provides": {
         "analysis": [
@@ -6054,7 +6846,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "paths": [
         "test"
       ],
@@ -6090,7 +6882,7 @@
         "Objective-C++"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "paths": [],
       "provides": {
         "coverage": [
@@ -6112,7 +6904,7 @@
       "unlanded": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -6160,7 +6952,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "paths": [],
       "provides": {
         "analysis": [
@@ -6190,7 +6982,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "paths": [
         "test"
       ],
@@ -6226,7 +7018,7 @@
         "Objective-C++"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "paths": [],
       "provides": {
         "coverage": [
@@ -6248,7 +7040,7 @@
       "unlanded": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -6296,7 +7088,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "paths": [],
       "provides": {
         "analysis": [
@@ -6326,7 +7118,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "paths": [
         "test"
       ],
@@ -6362,7 +7154,7 @@
         "Objective-C++"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "paths": [],
       "provides": {
         "coverage": [
@@ -6384,7 +7176,7 @@
       "unlanded": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -6432,7 +7224,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "paths": [],
       "provides": {
         "analysis": [
@@ -6462,7 +7254,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "paths": [
         "test"
       ],
@@ -6498,7 +7290,7 @@
         "Objective-C++"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "paths": [],
       "provides": {
         "coverage": [
@@ -6520,7 +7312,7 @@
       "unlanded": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -6568,7 +7360,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "paths": [],
       "provides": {
         "analysis": [
@@ -6598,7 +7390,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "paths": [
         "test"
       ],
@@ -6634,7 +7426,7 @@
         "Objective-C++"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "paths": [],
       "provides": {
         "coverage": [
@@ -6656,7 +7448,7 @@
       "unlanded": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -6704,7 +7496,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "paths": [],
       "provides": {
         "analysis": [
@@ -6734,7 +7526,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "paths": [
         "test"
       ],
@@ -6770,7 +7562,7 @@
         "Objective-C++"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "paths": [],
       "provides": {
         "coverage": [
@@ -6792,7 +7584,7 @@
       "unlanded": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -6840,7 +7632,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "paths": [],
       "provides": {
         "analysis": [
@@ -6870,7 +7662,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "paths": [
         "test"
       ],
@@ -6906,7 +7698,7 @@
         "Objective-C++"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "paths": [],
       "provides": {
         "coverage": [
@@ -6928,7 +7720,7 @@
       "unlanded": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -6976,7 +7768,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "paths": [],
       "provides": {
         "analysis": [
@@ -7006,7 +7798,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "paths": [
         "test"
       ],
@@ -7042,7 +7834,7 @@
         "Objective-C++"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "paths": [],
       "provides": {
         "coverage": [
@@ -7064,7 +7856,7 @@
       "unlanded": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -7112,7 +7904,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "paths": [],
       "provides": {
         "analysis": [
@@ -7142,7 +7934,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:25:9 (jobs.gfortran.steps[12].run)",
       "paths": [
         "test"
       ],
@@ -7178,7 +7970,7 @@
         "Objective-C++"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)",
       "paths": [],
       "provides": {
         "coverage": [
@@ -7200,7 +7992,7 @@
       "unlanded": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.gfortran.steps[13].run)"
       ]
     },
     {
@@ -7214,7 +8006,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
       ],
@@ -7246,7 +8038,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
       ],
@@ -7278,7 +8070,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
       ],
@@ -7310,7 +8102,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
       ],
@@ -7342,7 +8134,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
       ],
@@ -7374,7 +8166,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
       ],
@@ -7406,7 +8198,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
       ],
@@ -7438,7 +8230,7 @@
         "Fortran"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
       ],
@@ -7640,16 +8432,6 @@
       ],
       "jobs": [
         {
-          "compilers": [],
-          "configurations": [],
-          "ecosystems": [
-            "JSON Schema"
-          ],
-          "name": ".github/workflows/ci-lint.yml: ci-lint",
-          "os": "linux",
-          "toolchains": []
-        },
-        {
           "compilers": [
             "gcc"
           ],
@@ -7661,6 +8443,7 @@
             "C++",
             "CMake",
             "Fortran",
+            "Meson",
             "Python"
           ],
           "name": ".github/workflows/ci.yml: gfortran (ubuntu-latest, debug, )",
@@ -7681,6 +8464,7 @@
             "C++",
             "CMake",
             "Fortran",
+            "Meson",
             "Python"
           ],
           "name": ".github/workflows/ci.yml: gfortran (ubuntu-latest, debug, -fsanitize=address,undefined)",
@@ -7701,6 +8485,7 @@
             "C++",
             "CMake",
             "Fortran",
+            "Meson",
             "Python"
           ],
           "name": ".github/workflows/ci.yml: gfortran (ubuntu-latest, release, )",
@@ -7721,6 +8506,7 @@
             "C++",
             "CMake",
             "Fortran",
+            "Meson",
             "Python"
           ],
           "name": ".github/workflows/ci.yml: gfortran (ubuntu-latest, release, -fsanitize=address,undefined)",
@@ -7741,6 +8527,7 @@
             "C++",
             "CMake",
             "Fortran",
+            "Meson",
             "Python"
           ],
           "name": ".github/workflows/ci.yml: gfortran (macos-latest, debug, )",
@@ -7761,6 +8548,7 @@
             "C++",
             "CMake",
             "Fortran",
+            "Meson",
             "Python"
           ],
           "name": ".github/workflows/ci.yml: gfortran (macos-latest, debug, -fsanitize=address,undefined)",
@@ -7781,6 +8569,7 @@
             "C++",
             "CMake",
             "Fortran",
+            "Meson",
             "Python"
           ],
           "name": ".github/workflows/ci.yml: gfortran (macos-latest, release, )",
@@ -7801,6 +8590,7 @@
             "C++",
             "CMake",
             "Fortran",
+            "Meson",
             "Python"
           ],
           "name": ".github/workflows/ci.yml: gfortran (macos-latest, release, -fsanitize=address,undefined)",
@@ -7821,6 +8611,7 @@
             "C++",
             "CMake",
             "Fortran",
+            "Meson",
             "Python"
           ],
           "name": ".github/workflows/ci.yml: gfortran (windows-latest, debug, )",
@@ -7841,6 +8632,7 @@
             "C++",
             "CMake",
             "Fortran",
+            "Meson",
             "Python"
           ],
           "name": ".github/workflows/ci.yml: gfortran (windows-latest, debug, -fsanitize=address,undefined)",
@@ -7861,6 +8653,7 @@
             "C++",
             "CMake",
             "Fortran",
+            "Meson",
             "Python"
           ],
           "name": ".github/workflows/ci.yml: gfortran (windows-latest, release, )",
@@ -7881,6 +8674,7 @@
             "C++",
             "CMake",
             "Fortran",
+            "Meson",
             "Python"
           ],
           "name": ".github/workflows/ci.yml: gfortran (windows-latest, release, -fsanitize=address,undefined)",
@@ -7999,16 +8793,6 @@
           ],
           "name": ".github/workflows/ci.yml: ifx (windows-latest, release, -fsanitize=address)",
           "os": "windows",
-          "toolchains": []
-        },
-        {
-          "compilers": [
-            "gcc"
-          ],
-          "configurations": [],
-          "ecosystems": [],
-          "name": ".github/workflows/copy-paste-detection.yml: copy-paste-detection",
-          "os": "linux",
           "toolchains": []
         },
         {

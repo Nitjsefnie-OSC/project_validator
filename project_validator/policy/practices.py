@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
+from project_validator import policy_tables
 from project_validator.core import Result, reworded
 from project_validator.policy import both, configured_idle, either, files, unknown
 from project_validator.questions import Answer
@@ -43,7 +44,7 @@ def _missing(compiled: Compiled) -> tuple[str, ...]:
 def _why(answer: PracticeAnswer) -> tuple[str, ...]:
     """What meets a requirement elsewhere but does not reach here, where each requirement is missing, each tool
     that would meet one that is configured but not run, and what is set behind build options no CI build sets."""
-    lacking = (_lacked(name, places) for name, places in answer.lacking)
+    lacking = (_lacked(name, places, lowered=name in answer.lowered) for name, places in answer.lacking)
     idle = (configured_idle(tool, paths) for tool, paths in answer.idle)
     return (*_unreached(answer), *lacking, *idle, *_switched_off(answer))
 
@@ -65,10 +66,22 @@ def _unreached(answer: PracticeAnswer) -> tuple[str, ...]:
     )
 
 
-def _lacked(name: str, places: tuple[str, ...]) -> str:
-    """`name: missing in a.pm`, about that file when there is only one."""
-    said = f"{name}: missing in {files(places)}"
+def _lacked(name: str, places: tuple[str, ...], *, lowered: bool) -> str:
+    """`name: missing in a.pm` (`lowered in build.gradle.kts`, #965), about that file when there is only one."""
+    said = f"{name}: {'lowered' if lowered else 'missing'} in {files(places)}"
     return reworded(said, places[0]) if len(places) == 1 else said
+
+
+# Each language's core of `compiler-warnings` (docs/rules.md section 2, #868).
+CORES: dict[str, tuple[str, ...]] = {
+    language: tuple(names) for language, names in policy_tables.load("warning_cores")["cores"].items()
+}
+
+
+def _core_missing(language: str, compiled: Compiled) -> tuple[str, ...]:
+    """The core (`CORES`) `compiled`'s compiler asks for and lacks. A language asking one setting has no row: found
+    nothing, it fails before."""
+    return tuple(name for name in CORES.get(language, ()) if name in compiled.missing)
 
 
 def _required(answer: PracticeAnswer) -> dict[str, None]:
@@ -80,8 +93,8 @@ def judge_warnings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     words = answer.practice.words
     joined = words.separator.join
     if answer.answer is Answer.YES:
-        return Result.passed(
-            f"strict {words.kind} are enabled: {_described(answer.compiled, _found, joined)}", *answer.notes
+        return Result.passed(f"strict {words.kind} are enabled: {_described(answer.compiled, _found, joined)}").noted(
+            *answer.notes
         )
     hint = words.hint or f"enable {joined(_required(answer))}"
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
@@ -93,9 +106,12 @@ def judge_warnings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
         return Result.failed(f"no {words.kind} found; enable at least {joined(_required(answer))}", hint, *_why(answer))
     missing = _described(answer.compiled, _missing, ", ".join)
     found = f"found {_described(answer.compiled, _found, joined)}"
-    return Result.warned(
-        f"missing {words.kind}: {missing}", found, *answer.notes, f"enable {missing}", *_why(answer), held="rest"
-    )
+    details = (found, f"enable {missing}", *_why(answer))
+    # Without the core: FAIL; core but not the rest: WARN (docs/rules.md section 2, #868).
+    if core := _described(answer.compiled, lambda each: _core_missing(answer.language, each), joined):
+        failed = Result.failed(f"the core of the {words.kind} is missing: {core}", *details, cause="no-core")
+        return failed.noted(*answer.notes)
+    return Result.warned(f"missing {words.kind}: {missing}", *details, cause="core-only").noted(*answer.notes)
 
 
 def judge_settings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
@@ -123,11 +139,13 @@ def judge_settings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
         return Result.failed(failed, hint, *_why(answer))
     missing = _described(answer.compiled, _missing, ", ".join)
     found = f"found {_described(answer.compiled, _shown, joined)}"
-    return Result.warned(f"missing {words.kind}: {missing}", found, f"enable {missing}", *_why(answer), held="rest")
+    return Result.warned(
+        f"missing {words.kind}: {missing}", found, f"enable {missing}", *_why(answer), cause="core-only"
+    )
 
 
 def judge_any_one(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
-    """Pass when any configuration meets the setting (advising the preferred one); else fail, or warn if `warns`."""
+    """Pass when any configuration meets the setting (advising the preferred one); else fail."""
     words = answer.practice.words
     found = ", ".join(answer.shown())
     if answer.skipped is not None:
@@ -140,11 +158,14 @@ def judge_any_one(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
         return unknown(words.question or "whether warnings are treated as errors", answer.unknowns, hint)
     missed = Result.failed  # the ladder: nothing in effect fails
+    if answer.core_found:  # the core, not the rest (docs/rules.md section 2; #907)
+        message = f"only the core of {words.kind}: errors fail CI with {both(answer.core_found)}, not every warning"
+        return Result.warned(message, hint, cause="core-only")
     if answer.parts_found:
         found, missing = both(answer.parts_found), both(answer.parts_missing)
         verb = "is" if len(answer.parts_found) == 1 else "are"
         message = f"warnings are only partly treated as errors: {found} {verb} set, not {missing}"
-        return Result.warned(message, hint, held="rest")
+        return Result.warned(message, hint, cause="core-only")
     failed = words.failed or f"warnings are not treated as errors in {words.searched}"
     return missed(failed, *_unreached(answer), hint, *_switched_off(answer))
 

@@ -13,12 +13,12 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from fnmatch import fnmatchcase
 
-from project_validator import yaml_support
+from project_validator import policy_tables, yaml_support
 from project_validator.components import known
 from project_validator.core import Context, Project
 from project_validator.facts import Command, ConfigurationFile, Fact, Facts, Origin, Setting, Unknown
 from project_validator.facts.manifests import load_json, load_toml, nested
-from project_validator.facts.roles import role
+from project_validator.facts.roles import fixture_data, role
 from project_validator.parsing import ParseError
 
 type Read = Callable[[str, str], Iterable[Fact]]
@@ -32,7 +32,8 @@ def _nothing(_path: str, _text: str) -> Iterator[Fact]:
 class SettingsReader:
     """Reads one tool's settings from its configuration files.
 
-    `files` are names, globs or path ends (`sorbet/config`) found anywhere; `named_by` gives files a command names.
+    `files` are names, globs or path ends (`sorbet/config`) found anywhere; `named_by` gives files a command names, and
+    `given_by` the settings a command line gives itself (`clang-tidy --config=…`).
     Files only understood together (CMake) are read by `read_project`, once, when one exists, or always if `files` is
     empty.
     """
@@ -41,6 +42,7 @@ class SettingsReader:
     files: tuple[str, ...]
     read: Read = _nothing
     named_by: Callable[[Command], Iterable[str]] | None = None
+    given_by: Callable[[Command], Iterable[Fact]] | None = None
     read_project: Callable[[Context], Iterable[Fact]] | None = None
     # Reads vendored projects' files instead of this project's (their license files).
     vendored: bool = False
@@ -96,23 +98,32 @@ class _Index:
         return [reader for reader in self.readers if id(reader) in found] if len(found) > 1 else list(found.values())
 
 
+# Hidden directories read at any depth (policy/hidden_directories.toml `read_at_any_depth`, #968).
+_ANY_DEPTH = frozenset(policy_tables.load("hidden_directories")["read_at_any_depth"])
+
+
 def _hidden_directories(readers: Iterable[SettingsReader]) -> frozenset[str]:
-    """Hidden directories readers name files in (`.cargo/config.toml`), so they are read too."""
-    return frozenset(
-        pattern.split("/", 1)[0]
+    """Hidden directories readers name files in (`.cargo/config.toml`), so they are read too: at the root, or at any
+    depth for those their tool reads there (`**/.cargo`)."""
+    named = {
+        pattern.partition("/")[0]
         for reader in readers
         for pattern in reader.files
         if pattern.startswith(".") and "/" in pattern
-    )
+    }
+    return frozenset(f"**/{name}" if name in _ANY_DEPTH else name for name in named)
 
 
 def _read_by_default(project: Project, readers: tuple[SettingsReader, ...]) -> Iterator[tuple[SettingsReader, str]]:
     """Each reader with each default file it reads: outside vendored code, or only inside it for a vendored
     reader."""
     index = _Index(readers)
-    for path in project.files(hidden=_hidden_directories(readers)):
+    hidden = _hidden_directories(readers)
+    for path in project.files(hidden=hidden):
         vendored = role(path) == "vendored"
         yield from ((reader, path) for reader in index.reading(path) if reader.vendored == vendored)
+    for path in project.vendored_files(hidden=hidden):
+        yield from ((reader, path) for reader in index.reading(path) if reader.vendored)
 
 
 def _named(
@@ -132,8 +143,12 @@ def settings_facts(context: Context, readers: Iterable[SettingsReader], commands
     for reader, path in dict.fromkeys(wanted):
         yield ConfigurationFile(origin=Origin(path=path), reader=reader.name)
         found = reader.read(path, project.read_text(path))
-        # A test fixture may not parse on purpose: it hides none of the project's settings.
-        yield from (fact for fact in found if not isinstance(fact, Unknown)) if role(path) == "test" else found
+        # Test data may not parse on purpose: it hides none of the project's settings. A real configuration under
+        # tests/ does (#841).
+        yield from (fact for fact in found if not isinstance(fact, Unknown)) if fixture_data(path) else found
+    for reader in readers:
+        if reader.given_by is not None:
+            yield from (fact for command in commands.of(Command) for fact in reader.given_by(command))
     # Project readers run once if one of their files exists, or always if they name none.
     project_readers = (*(reader for reader, _ in wanted), *(reader for reader in readers if not reader.files))
     for reader in dict.fromkeys(project_readers):
@@ -231,9 +246,14 @@ def key_value_settings(tool: str, path: str, text: str) -> Iterator[Setting]:
 def xml_root(tool: str, path: str, text: str) -> ElementTree.Element | Unknown:
     """The root element of an XML file, without namespaces; unknown when it does not parse."""
     try:
-        root = ElementTree.fromstring(text)  # noqa: S314 - the project's own files, parsed without fetching anything
+        return xml_element(text)
     except ElementTree.ParseError as error:
         return unreadable(tool, path, error)
+
+
+def xml_element(text: str) -> ElementTree.Element:
+    """The root element of an XML document, without namespaces; raises `ParseError` when it does not parse."""
+    root = ElementTree.fromstring(text)  # noqa: S314 - the project's own files, parsed without fetching anything
     for element in root.iter():
         element.tag = element.tag.rpartition("}")[2]
     return root
@@ -248,6 +268,36 @@ def matched_settings(
             yield from settings(tool, path, ((key, match[1] if value is None else value),), heuristic=True)
 
 
+def parsed_reader[T](
+    *, name: str, files: tuple[str, ...], parse: Callable[[str], T], facts: Callable[[str, T], Iterable[Fact]]
+) -> SettingsReader:
+    """A reader that `parse`s each file's text and gives its `facts`; nothing from a file that does not parse (TOML
+    and JSON errors are ValueErrors; its own tool reports them; #862)."""
+
+    def read(path: str, text: str) -> Iterator[Fact]:
+        try:
+            parsed = parse(text)
+        except ValueError:
+            return
+        yield from facts(path, parsed)
+
+    return SettingsReader(name=name, files=files, read=read)
+
+
+# How INI and TOML files spell a boolean that is on (configparser's `getboolean`, which mypy and coverage.py use).
+_ON = frozenset({"true", "1", "yes", "on"})
+
+
+def switched_on(setting: Setting | None, *values: str) -> bool:
+    """Whether `setting` is on: a TOML boolean, or a word INI files take for true, or one of `values` when given
+    (`strict`, `all`); False when it is absent (#913)."""
+    if setting is None:
+        return False
+    if isinstance(setting.value, bool):
+        return setting.value
+    return str(setting.value).strip().lower() in (values or _ON)
+
+
 __all__ = [
     "SettingsReader",
     "file_reader",
@@ -257,11 +307,14 @@ __all__ = [
     "key_value_settings",
     "known_settings_readers",
     "matched_settings",
+    "parsed_reader",
     "plain",
     "settings",
     "settings_facts",
+    "switched_on",
     "toml_settings",
     "unreadable",
+    "xml_element",
     "xml_root",
     "yaml_settings",
 ]

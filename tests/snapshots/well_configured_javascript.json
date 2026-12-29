@@ -116,7 +116,7 @@
           "push"
         ],
         "forks": true,
-        "jobs": 9,
+        "jobs": 7,
         "oses": [
           "linux",
           "macos",
@@ -125,31 +125,20 @@
       },
       "group": "CI",
       "subject": "the CI",
-      "text": "runs on pull_request, push; pull requests from forks run it; 9 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
+      "text": "runs on pull_request, push; pull requests from forks run it; 7 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
     },
     {
       "data": {
-        "how": "typos (or codespell)"
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": [
+          "Codecov"
+        ]
       },
-      "group": "You could also use",
-      "subject": "spelling in code and comments",
-      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
-    },
-    {
-      "data": {
-        "how": "reuse lint"
-      },
-      "group": "You could also use",
-      "subject": "licence and copyright headers",
-      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
-    },
-    {
-      "data": {
-        "how": "gitlint (or commitlint)"
-      },
-      "group": "You could also use",
-      "subject": "commit message lint",
-      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions; quality: Codecov"
     }
   ],
   "answers": {
@@ -233,7 +222,9 @@
           {
             "answer": "yes",
             "committed": [],
+            "inside": 0,
             "language": "JavaScript",
+            "tracked": 18,
             "unit": "."
           }
         ]
@@ -255,6 +246,29 @@
     ],
     "compiler-warnings": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "eslint": [
+                    "CI (package.json)"
+                  ]
+                },
+                "missing": []
+              }
+            ],
+            "language": "JavaScript",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "compiler-warnings",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -281,6 +295,52 @@
     ],
     "copy-paste-detection": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Simian": {
+                "can": {
+                  "detected": "Simian"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "JavaScript",
+            "level": "detected",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -330,6 +390,101 @@
     ],
     "coverage": [
       {
+        "apart": [
+          {
+            "branch": {
+              "answer": "yes",
+              "gated": [
+                "Vitest"
+              ],
+              "gates": {
+                "Jest": "Jest coverageThreshold.global.branches",
+                "Vitest": "Vitest coverage.thresholds.branches",
+                "c8": "c8 --check-coverage --branches",
+                "nyc": "nyc --check-coverage --branches"
+              },
+              "known": [
+                "c8",
+                "lab -t 100",
+                "nyc",
+                "jest --coverage",
+                "vitest --coverage",
+                "deno test --coverage",
+                "node --test --experimental-test-coverage"
+              ],
+              "reported": [
+                "Vitest"
+              ],
+              "rung": "gated",
+              "tools": [
+                "Vitest"
+              ]
+            },
+            "language": "JavaScript",
+            "line": {
+              "answer": "yes",
+              "gated": [
+                "Vitest"
+              ],
+              "gates": {
+                "Jest": "Jest coverageThreshold.global.lines",
+                "Vitest": "Vitest coverage.thresholds.lines",
+                "c8": "c8 --check-coverage --lines",
+                "lab": "lab -t",
+                "nyc": "nyc --check-coverage --lines"
+              },
+              "known": [
+                "c8",
+                "lab -t 100",
+                "nyc",
+                "jest --coverage",
+                "vitest --coverage",
+                "deno test --coverage",
+                "node --test --experimental-test-coverage",
+                "bun test --coverage"
+              ],
+              "reported": [
+                "Vitest"
+              ],
+              "rung": "gated",
+              "tools": [
+                "Vitest"
+              ]
+            },
+            "named": [
+              "only in test code"
+            ],
+            "path": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "region": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "statement": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -428,6 +583,101 @@
     ],
     "dependency-audit": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "GitLab Dependency Scanning": {
+                "can": {
+                  "runs": "GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "bun audit": {
+                "can": {
+                  "runs": "bun audit"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "dependency review": {
+                "can": {
+                  "runs": "actions/dependency-review-action"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "npm audit": {
+                "can": {
+                  "runs": "npm audit"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "osv-scanner": {
+                "can": {
+                  "runs": "osv-scanner"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "pnpm audit": {
+                "can": {
+                  "runs": "pnpm audit"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "snyk": {
+                "can": {
+                  "runs": "snyk test"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "trivy": {
+                "can": {
+                  "runs": "trivy fs"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "yarn audit": {
+                "can": {
+                  "runs": "yarn audit"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "yarn npm audit": {
+                "can": {
+                  "runs": "yarn npm audit"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "JavaScript",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "npm audit": {
+                "levels": [
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -594,6 +844,79 @@
     ],
     "formatting": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "biome": {
+                "can": {
+                  "apply": "biome format --write",
+                  "check": "biome ci"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "deno fmt": {
+                "can": {
+                  "apply": "deno fmt",
+                  "check": "deno fmt --check"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "dprint": {
+                "can": {
+                  "apply": "dprint fmt",
+                  "check": "dprint check"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "oxfmt": {
+                "can": {
+                  "apply": "oxfmt",
+                  "check": "oxfmt --check"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "prettier": {
+                "can": {
+                  "apply": "prettier --write .",
+                  "check": "prettier --check ."
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "standard": {
+                "can": {
+                  "apply": "standard --fix",
+                  "check": "standard"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "JavaScript",
+            "level": "check",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "prettier": {
+                "levels": [
+                  "check"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -670,6 +993,52 @@
     ],
     "function-limits": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "eslint's max-lines-per-function": {
+                "can": {
+                  "limits": "eslint with max-lines-per-function on"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "lizard": {
+                "can": {
+                  "limits": "lizard --length 30"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "JavaScript",
+            "level": "limits",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "eslint's max-lines-per-function": {
+                "levels": [
+                  "measures"
+                ],
+                "read": []
+              },
+              "lizard": {
+                "levels": [
+                  "limits",
+                  "measures"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -798,6 +1167,23 @@
     ],
     "link-check": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "JavaScript",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -818,6 +1204,23 @@
     ],
     "migration-safety": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "JavaScript",
+            "level": "linted",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -838,6 +1241,44 @@
     ],
     "mutation-testing": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "StrykerJS": [
+                "stryker.config.json"
+              ]
+            },
+            "known": {
+              "StrykerJS": {
+                "can": {
+                  "incremental": "stryker run --incremental",
+                  "runs": "stryker run"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "JavaScript",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "StrykerJS": {
+                "levels": [
+                  "incremental",
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -940,6 +1381,23 @@
     ],
     "schema-compatibility": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "JavaScript",
+            "level": "breaking",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -961,6 +1419,23 @@
     "schema-declared": [],
     "schema-examples": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "JavaScript",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -981,6 +1456,23 @@
     ],
     "schema-validation": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "JavaScript",
+            "level": "validates",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -1018,6 +1510,69 @@
     ],
     "security-scanning": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "CodeQL": {
+                "can": {
+                  "scans": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "DevSkim": {
+                "can": {
+                  "scans": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "GitLab SAST": {
+                "can": {
+                  "scans": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "eslint-plugin-security": {
+                "can": {
+                  "scans": "eslint with eslint-plugin-security"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "semgrep": {
+                "can": {
+                  "scans": "semgrep ci"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "JavaScript",
+            "level": "scans",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "eslint-plugin-security": {
+                "levels": [
+                  "scans"
+                ],
+                "read": [
+                  "eslint.config.js",
+                  "package.json"
+                ]
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -1084,6 +1639,77 @@
     ],
     "static-analysis": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "eslint": [
+                "eslint.config.js"
+              ]
+            },
+            "known": {
+              "biome": {
+                "can": {
+                  "checks": "biome lint"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "deno lint": {
+                "can": {
+                  "checks": "deno lint"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "eslint": {
+                "can": {
+                  "checks": "eslint"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "oxlint": {
+                "can": {
+                  "checks": "oxlint"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "standard": {
+                "can": {
+                  "checks": "standard"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "xo": {
+                "can": {
+                  "checks": "xo"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "JavaScript",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "eslint": {
+                "levels": [
+                  "checks"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -1158,6 +1784,49 @@
     ],
     "tests": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "a JavaScript test runner": [
+                "src/add.test.js"
+              ]
+            },
+            "known": {
+              "a JavaScript test runner": {
+                "can": {
+                  "runs": "jest, vitest, mocha, lab, node --test, deno test, bun test or playwright (or npm test)"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "a type test runner": {
+                "can": {
+                  "runs": ""
+                },
+                "needs_definition": true,
+                "required": false
+              }
+            },
+            "language": "JavaScript",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "a JavaScript test runner": {
+                "levels": [
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -1173,6 +1842,13 @@
               "a JavaScript test runner": {
                 "can": {
                   "runs": "jest, vitest, mocha, lab, node --test, deno test, bun test or playwright (or npm test)"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "a type test runner": {
+                "can": {
+                  "runs": ""
                 },
                 "needs_definition": true,
                 "required": false
@@ -1204,6 +1880,23 @@
     ],
     "type-checking": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "JavaScript",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -1242,6 +1935,35 @@
     ],
     "warnings-as-errors": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "eslint --max-warnings 0": [
+                    "CI (package.json)"
+                  ]
+                },
+                "missing": [
+                  "biome ci",
+                  "deno lint",
+                  "standard",
+                  "oxlint --deny-warnings",
+                  "lab -L"
+                ]
+              }
+            ],
+            "language": "JavaScript",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "warnings-as-errors",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "JavaScript",
         "units": [
@@ -1258,6 +1980,7 @@
                 "missing": [
                   "biome ci",
                   "deno lint",
+                  "standard",
                   "oxlint --deny-warnings",
                   "lab -L"
                 ]
@@ -1279,7 +2002,6 @@
           {
             "answer": "yes",
             "checked_by": [
-              "check-jsonschema",
               "prettier"
             ],
             "language": "JSON",
@@ -1303,7 +2025,6 @@
           {
             "answer": "yes",
             "checked_by": [
-              "check-jsonschema",
               "prettier"
             ],
             "language": "YAML",
@@ -1325,6 +2046,144 @@
       }
     ]
   },
+  "notes": [
+    {
+      "check": "ci-build-types",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to JavaScript",
+      "unit": null
+    },
+    {
+      "check": "compile-commands",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to JavaScript",
+      "unit": null
+    },
+    {
+      "check": "compiler-extensions",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to JavaScript",
+      "unit": null
+    },
+    {
+      "check": "file-soundness",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "the project holds no binary or asset files (images, PDFs, fonts, media, archives)",
+      "unit": null
+    },
+    {
+      "check": "hardening",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to JavaScript",
+      "unit": null
+    },
+    {
+      "check": "link-check",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to JavaScript",
+      "unit": null
+    },
+    {
+      "check": "migration-safety",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to JavaScript",
+      "unit": null
+    },
+    {
+      "check": "out-of-source-build",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to JavaScript",
+      "unit": null
+    },
+    {
+      "check": "sanitizers",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to JavaScript",
+      "unit": null
+    },
+    {
+      "check": "schema-compatibility",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to JavaScript",
+      "unit": null
+    },
+    {
+      "check": "schema-declared",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to JavaScript",
+      "unit": null
+    },
+    {
+      "check": "schema-examples",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to JavaScript",
+      "unit": null
+    },
+    {
+      "check": "top-level-guard",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to JavaScript",
+      "unit": null
+    },
+    {
+      "check": "type-checking",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to JavaScript",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (spelling in code and comments): typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (licence and copyright headers): reuse lint: every file says its licence and copyright, so reusing a file keeps its terms",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (commit message lint): gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on",
+      "unit": null
+    }
+  ],
   "results": {
     "action-pinning": {
       "details": [],
@@ -1393,7 +2252,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "JSON: 3 JSON files parse, and CI checks them with check-jsonschema, prettier; YAML: 6 YAML files parse, and CI checks them with check-jsonschema, prettier",
+      "message": "JSON: 3 JSON files parse, and CI checks them with prettier; YAML: 6 YAML files parse, and CI checks them with prettier",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -1408,8 +2267,7 @@
     },
     "dependency-updates": {
       "details": [
-        "packages: .github/dependabot.yml",
-        "GitHub Actions: .github/dependabot.yml"
+        "GitHub Actions and packages: .github/dependabot.yml"
       ],
       "message": "packages: the dependencies are updated by Dependabot (npm); GitHub Actions: the references are updated by Dependabot (github-actions)",
       "status": "PASS"
@@ -1529,11 +2387,6 @@
     "static-analysis": {
       "details": [],
       "message": "eslint (eslint.config.js) runs",
-      "status": "PASS"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
       "status": "PASS"
     },
     "tests-run": {

@@ -84,6 +84,13 @@ def _reaches(pattern: str, directory: str, *, exact: bool) -> bool:
     return any(fnmatchcase("/".join(parts[:end]) or ".", pattern) for end in ends)
 
 
+def _entry_for(entry: Updates, subject: str, directory: str) -> bool:
+    """Whether a Dependabot entry is for `subject` and reaches `directory`, switched on or not."""
+    exact = _exact(subject)
+    reached = any(_reaches(pattern, directory, exact=exact) for pattern in entry.directories)
+    return entry.ecosystem in updated_by(subject).get(DEPENDABOT, ()) and reached
+
+
 @dataclass(frozen=True, slots=True)
 class Updater:
     """One configured updater: a Dependabot entry, a Renovate configuration, Scala Steward or pre-commit.ci."""
@@ -105,9 +112,7 @@ class Updater:
         """Whether it updates `subject` in `directory`."""
         names = updated_by(subject).get(self.name, ())
         if self.name == DEPENDABOT and self.fact is not None:
-            exact = _exact(subject)
-            reached = any(_reaches(pattern, directory, exact=exact) for pattern in self.fact.directories)
-            return self.fact.ecosystem in names and reached
+            return self.fact.enabled and _entry_for(self.fact, subject, directory)
         if self.name == RENOVATE:
             return any(self._runs(name) for name in names)
         return bool(names)
@@ -149,19 +154,32 @@ class Configured:
         return tuple(dict.fromkeys(found.label for found in self.updaters if found.updates(subject, directory)))
 
     def without_cooldown(self, subject: str, directory: str) -> tuple[str, ...]:
-        """Why each updater of `subject` in `directory` adopts releases at once: "" when it waits.
+        """Why each updater of `subject` in `directory` adopts releases at once; empty when any of them waits.
 
-        Empty when any updater of it waits, or none can (pre-commit.ci, Scala Steward)."""
+        One with no configuration read (pre-commit.ci, the Scala Steward action) cannot wait (docs/rules.md decision
+        2026-12-10, #888)."""
         found = [updater for updater in self.updaters if updater.updates(subject, directory)]
-        able = [updater for updater in found if updater.fact is not None]
-        if not able or any(updater.fact is not None and updater.fact.cooldown == "yes" for updater in able):
+        if any(updater.fact is not None and updater.fact.cooldown == "yes" for updater in found):
             return ()
         return tuple(
             dict.fromkeys(
                 f"{updater.label}: cooldown {updater.fact.cooldown}"
                 if updater.fact is not None and updater.fact.cooldown
                 else f"{updater.label}: no cooldown"
-                for updater in able
+                for updater in found
+            )
+        )
+
+    def switched_off(self, subject: str, directories: Iterable[str]) -> tuple[str, ...]:
+        """The Dependabot entries for `subject` in `directories` that a setting switches off (#867), each once, with
+        the setting: "`pip` entry (it has `open-pull-requests-limit: 0`)"."""
+        return tuple(
+            dict.fromkeys(
+                f"`{updater.fact.ecosystem}` entry (it has {updater.fact.switched_off})"
+                for updater in self.updaters
+                if updater.fact is not None
+                and updater.fact.switched_off
+                and any(_entry_for(updater.fact, subject, directory) for directory in directories)
             )
         )
 

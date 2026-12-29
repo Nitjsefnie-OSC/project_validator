@@ -3,7 +3,7 @@
 A `Practice`, defined by the language's profile, asks for all of its `Requirement`s or any one. A requirement is met
 by a CI command (`runs`, matched with its environment), by settings files (`requirement_reader`, heuristic), or by
 facts its `found` picks out (for C and C++, the `CompilerOption`s of the compiler being judged). A setting the build
-scopes counts in a unit only where it covers every target (see `scopes`).
+scopes counts in a unit where it reaches a target; the files other targets compile lack it (see `scopes`).
 """
 
 from __future__ import annotations
@@ -13,14 +13,15 @@ import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from itertools import chain
-from pathlib import PurePosixPath
 
 from project_validator import policy_tables
 from project_validator.components import known
 from project_validator.facts import ActionStep, Command, Fact, Facts, Origin, Setting, resolved
+from project_validator.facts.arguments import program
 from project_validator.facts.conditions import NOT
 from project_validator.facts.expansion import action_repository
-from project_validator.facts.scopes import Reached, applied
+from project_validator.facts.scopes import Reached, applied, own_sources, unset_by, without
+from project_validator.facts.scopes import unset as unset_files
 from project_validator.facts.settings import SettingsReader
 from project_validator.facts.tools import (
     NEW_FINDINGS_ONLY,
@@ -29,7 +30,7 @@ from project_validator.facts.tools import (
     ToolRun,
     advisory_of,
     checks_nothing,
-    owner,
+    known_tools,
     runs_nothing,
     undone,
     unscoped,
@@ -73,6 +74,21 @@ type Place = tuple[str, str]
 """A language and a unit, where a practice is asked."""
 
 
+def kept_defaults(
+    units: Sequence[tuple[str, Reached]], lowered: Iterable[str], *, lowering: bool
+) -> Iterator[Evidence]:
+    """A compiler's default warnings, the core where warnings are on by default (docs/rules.md section 2), given that CI
+    compiles: in each unit (its file, and what it reaches) no lowering setting reaches; with no unit read, the build's,
+    unless a setting lowers them anywhere (#869, #870)."""
+    if not units:
+        yield from () if lowering else (Evidence("CI"),)
+        return
+    off = frozenset(lowered)
+    for path, reached in units:
+        if not reached.targets & off:
+            yield Evidence(path, reached=reached)
+
+
 def _nothing(_facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
     return iter(())
 
@@ -83,6 +99,10 @@ def _kept(_setting: Setting, _facts: Facts) -> str:
 
 def _everywhere(_facts: Facts, _at: Place | None) -> bool:
     return True
+
+
+def _never(_run: ToolRun, _facts: Facts) -> bool:
+    return False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -104,14 +124,19 @@ class Requirement:
     aspect: str = ""
     # Commands holding none of these texts are not searched with `runs`.
     hints: tuple[str, ...] = ()
-    # Where it is missing (the modules that lack it), named when not met (upstream #248).
+    # Where it is missing (the modules that lack it), named when not met (upstream #248); with `lowers`, the files
+    # that lower it (a compiler's default warnings turned down), named so (#965).
     lacking: Callable[[Facts], Iterable[str]] | None = None
+    lowers: bool = False
     # Why another setting in scope cancels a settings-file match (`<RunAnalyzers>false</RunAnalyzers>`), else "":
     # in place but not enforced (upstream #477, #481).
     cancelled: Callable[[Setting, Facts], str] = _kept
     # What narrows a settings-file match without cancelling it (an analyzer category turned off), else "": shown beside
     # the requirement (upstream #477).
     noted: Callable[[Setting, Facts], str] = _kept
+    # Whether a run of `tools` is undone by its command line or a setting it reads (`pytest -W ignore`, pytest's
+    # `filterwarnings = ignore`): it meets nothing (#872).
+    undone: Callable[[ToolRun, Facts], bool] = _never
     # Whether a tool run must fail on every finding; a run failing only on new findings (see `new_findings_only`) is
     # then in place but not enforced (upstream #487).
     every_finding: bool = False
@@ -121,6 +146,12 @@ class Requirement:
     # Whether it is asked at a place (None: anywhere); found where not asked, it still counts (ThreadSanitizer in a
     # unit without threads).
     asked: Callable[[Facts, Place | None], bool] = _everywhere
+    # Whether it meets only the core of the practice, not the rest (docs/rules.md section 2): standard fails on its
+    # errors, not on the rules it only warns on (#907). Found alone, the practice is not met: it warns.
+    core_only: bool = False
+    # Aspects whose tools' runs meet nothing on their command line: a compiler flag given to a formatter or analyzer
+    # (`clang-format -Werror`) is not the compiler's (#958).
+    not_by: frozenset[str] = frozenset()
 
     @property
     def in_files(self) -> re.Pattern[str] | None:
@@ -136,9 +167,10 @@ def required(
     noted: Callable[[Setting, Facts], str] = _kept,
     reached_by: tuple[str, ...] = (),
     aspect: str = "",
+    core_only: bool = False,
 ) -> Requirement:
     """A requirement a named pattern matches in CI commands and, if `in_files`, settings files, or a run of `tools`
-    meets (see `Requirement` for `cancelled`, `noted`, `reached_by` and `aspect`)."""
+    meets (see `Requirement` for `cancelled`, `noted`, `reached_by`, `aspect` and `core_only`)."""
     return Requirement(
         name=pattern.name,
         runs=pattern.regex,
@@ -148,6 +180,7 @@ def required(
         cancelled=cancelled,
         noted=noted,
         reached_by=reached_by,
+        core_only=core_only,
     )
 
 
@@ -206,8 +239,7 @@ class Wording:
 
     `kind` names the requirements ("compiler warning flags", joined by `separator`), `hint` says how to meet them and
     `searched` where they are looked for. `passed` (with `{found}`), `failed` and `question` replace policy sentences
-    that would not fit. For an any-one practice, `preference` advises when none of the `preferred` is met. A practice
-    that `warns` is advice, not a requirement."""
+    that would not fit. For an any-one practice, `preference` advises when none of the `preferred` is met."""
 
     kind: str
     hint: str = ""
@@ -218,7 +250,6 @@ class Wording:
     question: str = ""
     preferred: tuple[str, ...] = ()
     preference: str = ""
-    warns: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -349,19 +380,20 @@ def advisory_texts(facts: Facts) -> Texts:
     )
 
 
-def met(
-    practice: Practice,
-    requirement: Requirement,
-    facts: Facts,
-    compiler: str | None,
-    texts: Texts | None = None,
-    at: Place | None = None,
-) -> tuple[Evidence, ...]:
-    """Where a requirement is met: matching CI commands and steps (`texts`, default all), tool runs, settings files,
-    and the facts `found` picks out. `at`: only commands and runs that reach that language's files in that unit
-    (ground-truth rule, 2026-12-07: practice checks per unit, by reach), and settings the build applies to every
-    target there (2026-12-11)."""
-    commands = _ci_commands(requirement, facts, ci_texts(facts) if texts is None else texts, at)
+def met(practice: Practice, requirement: Requirement, facts: Facts, compiler: str | None) -> tuple[Evidence, ...]:
+    """Where a requirement is met anywhere: matching CI commands and steps, tool runs, settings files, and the facts
+    `found` picks out (see `met_reaching`)."""
+    return met_reaching(practice, requirement, facts, compiler)[0]
+
+
+def met_reaching(
+    practice: Practice, requirement: Requirement, facts: Facts, compiler: str | None, at: Place | None = None
+) -> tuple[tuple[Evidence, ...], frozenset[str], frozenset[tuple[str, str]]]:
+    """Where a requirement is met, the files at `at` that a target compiles without it (`scopes.unset`), and those
+    targets (`scopes.without`, #727): none where CI meets it. `at`: only commands and runs that reach that language's
+    files in that unit (ground-truth rule, 2026-12-07: practice checks per unit, by reach), and settings the build
+    applies to a target there (2026-12-11, #938)."""
+    commands = _ci_commands(requirement, facts, ci_texts(facts), at)
     runs = _ci_runs(requirement, facts, at)
     settings = (
         Evidence(setting.path, reached=practice.scope(setting.path, facts))
@@ -370,21 +402,49 @@ def met(
     )
     found = (evidence for evidence in requirement.found(facts, compiler) if _switched_on(evidence, facts))
     scoped = (*settings, *found)
+    unset: frozenset[str] = frozenset()
+    targets: frozenset[tuple[str, str]] = frozenset()
     if at is not None:
         scoped = applied(scoped, lambda evidence: evidence.reached, at, facts)
-    return tuple(dict.fromkeys((*commands, *runs, *(replace(evidence, reached=None) for evidence in scoped))))
+        if not commands and not runs:
+            unset = unset_by(scoped, lambda evidence: evidence.reached, at, facts, unset_files)
+            targets = unset_by(scoped, lambda evidence: evidence.reached, at, facts, without)
+    evidence = tuple(dict.fromkeys((*commands, *runs, *(replace(each, reached=None) for each in scoped))))
+    return evidence, unset, targets
 
 
 def _ci_commands(requirement: Requirement, facts: Facts, texts: Texts, at: Place | None) -> tuple[Evidence, ...]:
     """The CI commands and steps among `texts` meeting `requirement`, reaching `at` if given."""
-    matched = texts.matching(requirement.runs, requirement.hints) if requirement.runs is not None else ()
-    # A tool run that checks nothing (eslint ignoring every file) meets nothing.
+    # Hints only spare searching commands no match can be in.
+    matched = (
+        texts.matching(requirement.runs, requirement.hints)  # pragma: no mutate (hints narrow the search only)
+        if requirement.runs is not None
+        else ()
+    )
+    # A tool run that checks nothing (eslint ignoring every file) meets nothing, nor a command `not_by` claims.
     inert = {(run.origin, run.job) for run in facts.of(InertRun) if run.tool in requirement.tools}
     return tuple(
         Evidence(f"CI ({fact.origin.path})")
         for fact in matched
-        if (not isinstance(fact, Command) or (fact.origin, fact.job) not in inert)
+        if (
+            not isinstance(fact, Command)
+            or ((fact.origin, fact.job) not in inert and not _theirs(fact, requirement, facts))
+        )
         and (at is None or _command_reaches(fact, requirement, at, facts))
+    )
+
+
+def _theirs(command: Command, requirement: Requirement, facts: Facts) -> bool:
+    """Whether `command` runs a tool providing an aspect `requirement.not_by` names (`clang-format-18`,
+    `run-clang-tidy`): the flags on it are that tool's. A build that configures one (`cmake
+    -DCMAKE_C_CLANG_TIDY=clang-tidy`) and the command a launcher such as scan-build runs keep their own."""
+    if not requirement.not_by:  # pragma: no mutate (only spares claiming every command)
+        return False
+    name = program(resolved(command))
+    return any(
+        tool.name.split()[0] in name and requirement.not_by & run.provides.keys()
+        for tool in known_tools()
+        if (run := tool.claims(command, facts)) is not None
     )
 
 
@@ -398,6 +458,7 @@ def _ci_runs(requirement: Requirement, facts: Facts, at: Place | None) -> tuple[
         and (not requirement.aspect or requirement.aspect in run.provides)
         and not run.advisory
         and not _partly(requirement, run, facts)
+        and not requirement.undone(run, facts)
         and (at is None or run_reaches(run, at, facts))
     )
 
@@ -463,13 +524,15 @@ def _ci_definitions(facts: Facts) -> dict[str, set[bool]]:
 
 def _command_reaches(fact: Fact, requirement: Requirement, at: Place, facts: Facts) -> bool:
     """Whether a matched command meets `requirement` at `at`: one of its runs of the `reached_by` tools reaches it; a
-    command with no such run meets it wherever it is, as before."""
-    if not requirement.reached_by or not isinstance(fact, Command):
+    command with no such run meets it wherever it is, as before, unless such a run of it checks nothing
+    (`cargo miri test -p serde`, a dependency's tests: #902)."""
+    if not isinstance(fact, Command):
         return True
-    runs = [
-        run for run in _runs_by_command(facts).get((fact.origin, fact.job), ()) if run.tool in requirement.reached_by
-    ]
-    return not runs or any(run_reaches(run, at, facts) for run in runs)
+    key = (fact.origin, fact.job)
+    runs = [run for run in _runs_by_command(facts).get(key, ()) if run.tool in requirement.reached_by]
+    if runs:
+        return any(run_reaches(run, at, facts) for run in runs)
+    return not any((run.origin, run.job) == key and run.tool in requirement.reached_by for run in facts.of(InertRun))
 
 
 def _runs_by_command(facts: Facts) -> dict[tuple[Origin, str], tuple[ToolRun, ...]]:
@@ -487,27 +550,11 @@ def run_reaches(run: ToolRun, at: Place, facts: Facts) -> bool:
     from project_validator.facts.structure import Unit  # structure imports the ecosystems, which import this
 
     _language, unit = at
-    units = tuple(found.directory for found in facts.of(Unit)) or (".",)
-    if not run.covers(unit, units):
+    # Without units, `owner` makes the root the one.
+    if not run.covers(unit, tuple(found.directory for found in facts.of(Unit))):
         return False
-    files = _files_of(facts).get(at, ())
+    files = own_sources(facts).get(at)
     return not files or any(run.reaches(path) for path in files)
-
-
-def _files_of(facts: Facts) -> dict[Place, tuple[str, ...]]:
-    """Each language's own source files (not vendored or generated by another tool) in each unit."""
-    from project_validator.facts.structure import SourceFile, Unit  # see `run_reaches`
-
-    def build() -> dict[Place, tuple[str, ...]]:
-        units = tuple(found.directory for found in facts.of(Unit)) or (".",)
-        found: dict[Place, list[str]] = {}
-        for source in facts.of(SourceFile):
-            if source.role != "vendored" and not source.generator and source.language:
-                unit = owner(str(PurePosixPath(source.path).parent), units)
-                found.setdefault((source.language, unit), []).append(source.path)
-        return {key: tuple(paths) for key, paths in found.items()}
-
-    return facts.shared("source files by language and unit", build)
 
 
 def _meeting(reads: tuple[str, ...], requirement: Requirement, facts: Facts) -> Iterator[Setting]:
@@ -573,6 +620,16 @@ def handled(name: str) -> Callable[[], frozenset[str]]:
     return lambda: frozenset().union(*(practice.languages for practice in known_practices() if practice.name == name))
 
 
+def without_program(tool: str, none_built: str) -> Callable[[Facts], str | None]:
+    """A practice's `skipped`: why it is not asked when no `tool` setting finds a program built, since a library has no
+    binary (#913); None when one is."""
+
+    def skipped(facts: Facts) -> str | None:
+        return None if facts.where(Setting, tool=tool) else f"{none_built}; a library has no binary"
+
+    return skipped
+
+
 __all__ = [
     "Evidence",
     "Practice",
@@ -585,8 +642,10 @@ __all__ = [
     "command_text",
     "decided_in_ci",
     "handled",
+    "kept_defaults",
     "known_practices",
     "met",
+    "met_reaching",
     "new_findings_only",
     "notes",
     "practices_of",
@@ -594,4 +653,5 @@ __all__ = [
     "requirement_reader",
     "switched_off",
     "unsettled",
+    "without_program",
 ]

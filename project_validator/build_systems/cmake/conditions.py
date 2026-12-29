@@ -37,7 +37,13 @@ from project_validator.facts.conditions import (
 )
 
 # CMake identifier -> dimension value; any other identifier is OTHER.
-COMPILER_IDS = {"GNU": "gcc", "Clang": "clang", "AppleClang": "appleclang", "MSVC": "msvc", "Intel": "intel"}
+# Emscripten's emcc is Clang to CMake (#725).
+COMPILER_IDS: dict[str, str | tuple[str, ...]] = {
+    "GNU": "gcc",
+    "Clang": ("clang", "emscripten"),
+    "AppleClang": "appleclang",
+}
+COMPILER_IDS |= {"MSVC": "msvc", "Intel": "intel"}
 COMPILER_IDS |= {"IntelLLVM": "intel", "LLVMFlang": "flang", "Flang": "flang"}
 _OTHER_COMPILER_IDS = ("ARMClang", "XLClang", "IBMClang", "NVHPC", "PGI", "XL", "SunPro", "Cray", "NVIDIA", "TI")
 SYSTEM_NAMES = {"Linux": "linux", "Darwin": "macos", "Windows": "windows", "Emscripten": "emscripten"}
@@ -160,6 +166,12 @@ _COMPARISONS: Mapping[str, Callable[[str, str], bool]] = {
     "STREQUAL": lambda left, right: left == right,
     "STRLESS": lambda left, right: left < right,
     "STRGREATER": lambda left, right: left > right,
+    "STRLESS_EQUAL": lambda left, right: left <= right,
+    "STRGREATER_EQUAL": lambda left, right: left >= right,
+    # Component by component, repeated separators as one (`a//b` is `a/b`; `a/b/` ends in an empty one).
+    "PATH_EQUAL": lambda left, right: re.split("/+", left) == re.split("/+", right),
+    # The right side is a list variable's value (see `_comparison`); an empty one holds nothing.
+    "IN_LIST": lambda left, right: bool(right) and left in right.split(";"),
     "VERSION_EQUAL": lambda left, right: _version(left) == _version(right),
     "VERSION_LESS": lambda left, right: _version(left) < _version(right),
     "VERSION_GREATER": lambda left, right: _version(left) > _version(right),
@@ -203,7 +215,13 @@ def _comparison(node: Comparison, variables: Variables) -> Condition:
         if (dimension := _symbol(symbol, variables)) is not None:
             found = _symbolic(dimension, operator, other.text) if referenced(other.text) is None else None
             return requiring(written) if found is None else found
-    pairs = product(_values(left, variables), _values(right, variables))
+    if operator == "IN_LIST":  # the right side names a list variable, not known if unset here (#854)
+        listed = variables.value(right.text)
+        if listed is None:
+            return requiring(written)
+        pairs = product(_values(left, variables), listed)
+    else:
+        pairs = product(_values(left, variables), _values(right, variables))
     return either(*(_known(first, operator, second, written) for first, second in pairs))
 
 

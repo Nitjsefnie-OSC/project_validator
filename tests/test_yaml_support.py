@@ -49,6 +49,30 @@ class YamlSupportTests(unittest.TestCase):
                     yaml_support.check_documents(text)
 
 
+class ValueTests(unittest.TestCase):
+    """How CI readers take YAML values (#859)."""
+
+    def test_a_list_or_one_item(self) -> None:
+        self.assertEqual(yaml_support.one_or_many(["a", "b"]), ["a", "b"])
+        self.assertEqual(yaml_support.one_or_many("a"), ["a"])
+        self.assertEqual(yaml_support.one_or_many(None), [])
+        self.assertEqual(yaml_support.items(["a"]), ["a"])
+        self.assertEqual(yaml_support.items("a"), [])
+
+    def test_a_scalar_as_written(self) -> None:
+        for value, written in ((True, "true"), (False, "false"), (3, "3"), ("Yes", "Yes")):
+            with self.subTest(value=value):
+                self.assertEqual(yaml_support.scalar(value), written)
+
+    def test_text_that_turns_a_setting_off(self) -> None:
+        for value in ("", " 0", "false", "No", "OFF "):
+            with self.subTest(value=value):
+                self.assertTrue(yaml_support.turned_off(value))
+        for value in ("1", "true", "on", "yes", "x"):
+            with self.subTest(value=value):
+                self.assertFalse(yaml_support.turned_off(value))
+
+
 class PlacesTests(unittest.TestCase):
     TEXT = (
         "defaults: &defaults\n"
@@ -79,6 +103,24 @@ class PlacesTests(unittest.TestCase):
 
 
 class TaggedTests(unittest.TestCase):
+    def test_a_tagged_constructor_keeps_the_whole_tag_and_the_value(self) -> None:
+        """Called directly: the loader builds its constructors once, so a run's first test alone would reach them."""
+        import yaml
+
+        from project_validator.yaml_support import _tagged
+
+        loader = mock.Mock()
+        construct = _tagged("!")
+        for node, method in (
+            (yaml.SequenceNode("!x", []), "construct_sequence"),
+            (yaml.MappingNode("!x", []), "construct_mapping"),
+            (yaml.ScalarNode("!x", "v"), "construct_scalar"),
+        ):
+            with self.subTest(method=method):
+                found = construct(loader, "Ref", node)
+                self.assertEqual(found, yaml_support.Tagged(tag="!Ref", value=getattr(loader, method).return_value))
+                getattr(loader, method).assert_called_with(node)
+
     def test_local_tags_are_kept_as_tagged_values(self) -> None:
         document = yaml_support.load("a: !reference [.x, script]\nb: !Ref Name\nc: !Sub {x: 1}\n")
         self.assertEqual(

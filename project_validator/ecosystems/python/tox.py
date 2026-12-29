@@ -15,10 +15,12 @@ from pathlib import PurePosixPath
 
 from project_validator.core import Context
 from project_validator.facts import Command, Origin, Unknown, resolved
-from project_validator.facts.arguments import positional, program
+from project_validator.facts.arguments import before_separator, positional, program
 from project_validator.facts.expansion import CommandExpander, Expansion, Script, found_at
 from project_validator.facts.manifests import Unreadable, nested, read_toml, table_at
+from project_validator.facts.paths import directory_of
 from project_validator.templates import Syntax
+from project_validator.text import braces
 
 _FILES = ("tox.ini", "tox.toml", "pyproject.toml")
 _RUNS = frozenset({"run", "r", "run-parallel", "p", "exec", "e"})
@@ -46,33 +48,15 @@ _OPTIONS = frozenset(
         "--skip-missing-interpreters",
     }
 )
-_RANGE = re.compile(r"^(\d+)-(\d+)$")
-_BRACES = re.compile(r"\{([^{}]*)\}")
 # A tox substitution becomes its default (`{posargs:-n auto}`), else "." (`{toxinidir}`).
 _SUBSTITUTION = Syntax(re.compile(r"\{(?P<name>\w+)(?::(?P<default>[^{}]*))?\}"))
-
-
-def braces(text: str) -> list[str]:
-    """`text` with brace groups expanded: `{a,b}` into alternatives, `{0-3}` into a number range."""
-    match = _BRACES.search(text)
-    if match is None:
-        return [text]
-    alternatives: list[str] = []
-    for part in match[1].split(","):
-        found = _RANGE.match(part.strip())
-        alternatives += [str(n) for n in range(int(found[1]), int(found[2]) + 1)] if found else [part.strip()]
-    return [
-        result
-        for alternative in alternatives
-        for result in braces(text[: match.start()] + alternative + text[match.end() :])
-    ]
 
 
 def _names(value: object) -> list[str]:
     """Environment names from an env list: comma or newline separated, braces expanded, comments left out."""
     text = "\n".join(map(str, value)) if isinstance(value, list) else str(value or "")
-    entries = (entry.split("#", 1)[0].strip() for line in text.splitlines() for entry in _top_level_split(line))
-    return [name for entry in entries if entry for name in braces(entry)]
+    entries = (entry.partition("#")[0].strip() for line in text.splitlines() for entry in _top_level_split(line))
+    return [name for entry in entries if entry for name in braces(entry, ranges=True)]
 
 
 def _top_level_split(line: str) -> list[str]:
@@ -91,7 +75,7 @@ def _top_level_split(line: str) -> list[str]:
 def _holds(condition: str, factors: set[str]) -> bool:
     """Whether a factor condition holds: comma-separated alternatives of `-`-joined factors, `!` negating one.
     A factor from a variable is unknown and does not decide."""
-    for alternative in (option for part in _top_level_split(condition) for option in braces(part.strip())):
+    for alternative in (option for part in _top_level_split(condition) for option in braces(part.strip(), ranges=True)):
         wanted = [factor for factor in alternative.split("-") if factor]
         if all((factor[1:] not in factors) if factor.startswith("!") else factor in factors for factor in wanted):
             return True
@@ -126,19 +110,24 @@ def _pattern(name: str) -> re.Pattern[str]:
     )
 
 
+def _commands_of(parser: configparser.ConfigParser, section: str) -> str | None:
+    """A section's `commands` value (configparser lowercases option names), or None without one."""
+    return dict(parser.items(section)).get("commands")
+
+
 def _ini_envs(parser: configparser.ConfigParser, name: str) -> list[tuple[str, str]]:
     """The sections defining environment `name`'s commands (each name it may be), with them; else `[testenv]`."""
     wanted = _pattern(name)
     own = [
-        (section, parser.get(section, "commands"))
+        (section, commands)
         for section in parser.sections()
         if section.startswith("testenv:")
-        and parser.has_option(section, "commands")
-        and any(wanted.fullmatch(found) for found in braces(section.removeprefix("testenv:")))
+        and (commands := _commands_of(parser, section)) is not None
+        and any(wanted.fullmatch(found) for found in braces(section.removeprefix("testenv:"), ranges=True))
     ]
-    if own or not (parser.has_section("testenv") and parser.has_option("testenv", "commands")):
+    if own or not parser.has_section("testenv") or (commands := _commands_of(parser, "testenv")) is None:
         return own
-    return [("testenv", parser.get("testenv", "commands"))]
+    return [("testenv", commands)]
 
 
 def _toml_tables(path: str, text: str) -> Mapping[str, object] | None:
@@ -194,9 +183,9 @@ def _env_list(found: configparser.ConfigParser | None, tables: Mapping[str, obje
 
 def _env_scripts(path: str, text: str, names: list[str] | None, factors: list[str]) -> Iterator[Expansion]:
     """The commands of environments `names` (default: the env list; with `factors`, its envs having them all)."""
-    directory = str(PurePosixPath(path).parent)
+    directory = directory_of(path)
     found = _ini(text) if path.endswith(".ini") else None
-    tables = None if found is not None else _toml_tables(path, text)
+    tables = None if found is not None else _toml_tables(path, text)  # pragma: no mutate (readers prefer `found`)
     if found is None and tables is None:
         yield Unknown(origin=Origin(path=path), subject="the tox environments", reason=f"{path} does not parse")
         return
@@ -256,7 +245,7 @@ def _tox(command: Command, context: Context) -> Iterator[Expansion] | None:
     if program(argv) != "tox":
         return None
     # What follows `--` is the environments' {posargs}, not tox's own arguments.
-    words, options = positional(argv[: argv.index("--")] if "--" in argv else argv, _OPTIONS)
+    words, options = positional(before_separator(argv), _OPTIONS)
     if words and words[0] not in _RUNS:
         return iter(())  # another subcommand (`tox list`, `tox config`) runs no environment
     envs = _selected(options, command)

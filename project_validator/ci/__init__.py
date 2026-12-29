@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 
 from project_validator import policy_tables, remote, yaml_support
 from project_validator.build_configurations import BuildConfiguration, named_sanitizers
+from project_validator.c_family.test_scripts import script
 from project_validator.ci.inert_actions import inert
 from project_validator.core import Context, Detail, Project
 from project_validator.ecosystems import build_systems, registered
@@ -35,17 +36,19 @@ from project_validator.facts import (
 from project_validator.facts.expansion import action_repository, required, script_facts
 from project_validator.facts.jobs import Job, Toolchain
 from project_validator.facts.shell import CMD, POSIX
-from project_validator.facts.tools import Condition, Run, Tool, known_tools, provided, when
+from project_validator.facts.tools import Condition, Run, Tool, builds, known_tools, provided, runs_nothing, when
 from project_validator.platforms import (
     COMPILING_ECOSYSTEMS,
     RUNNER_DEFAULT_COMPILERS,
     detect_compilers,
     detect_ecosystems,
+    detect_fortran_compilers,
     detect_operating_systems,
     detect_toolchains,
     pinned_versions,
 )
 from project_validator.text import Pattern
+from project_validator.yaml_support import scalar, turned_off
 
 # Reads another configuration file of the project (a reusable workflow, an include), or None.
 type Load = Callable[[str], object | None]
@@ -56,11 +59,10 @@ type FactExtractor = Callable[[str, object, Load], Iterable[Fact]]
 _README = re.compile(r"README(?:\.\w+)?", re.IGNORECASE)
 # Placeholder step actions, which build nothing (`placeholders.toml`).
 _PLACEHOLDER_ACTIONS = frozenset(policy_tables.load("placeholders")["ci"]["actions"])
-# Programs that build nothing, each as the first word of a command (policy/inert_commands.toml).
-_HANDLE_FILES = frozenset((name,) for name in policy_tables.load("inert_commands")["programs_that_build_nothing"])
+# Programs that do nothing, each as the first word of a command (policy/inert_commands.toml).
 _DO_NOTHING = frozenset((name,) for name in policy_tables.load("inert_commands")["programs_that_do_nothing"])
-# What a tool can do that builds nothing (the same file).
-_BUILD_NOTHING = frozenset(policy_tables.load("inert_commands")["capabilities_that_build_nothing"])
+# What a tool can do that tests (the same file).
+_TESTS = frozenset(policy_tables.load("inert_commands")["capabilities_that_test"])
 
 
 # The aspect of the tools that lint CI configuration; each provides it at the providers it lints.
@@ -161,10 +163,10 @@ def _job_with_compilers(
     toolchains: frozenset[Toolchain],
     ecosystems: frozenset[str],
     *,
-    heuristic: bool = False,
-    compiled: bool = True,
+    heuristic: bool,
+    compiled: bool,
+    fortran: Iterable[str] = (),
 ) -> Job:
-    found = frozenset(configurations)
     # The runner's default compiler applies to compiling ecosystems, or to unrecognised ones in a compiling project.
     compiling = bool(ecosystems & COMPILING_ECOSYSTEMS) or (not ecosystems and compiled)
     default = None if compilers or not compiling else RUNNER_DEFAULT_COMPILERS.get(os)
@@ -174,7 +176,8 @@ def _job_with_compilers(
         name=name,
         os=os,
         compilers=frozenset(compilers) if default is None else frozenset({default}),
-        configurations=found,
+        fortran_compilers=frozenset(fortran),
+        configurations=frozenset(configurations),
         toolchains=toolchains,
         ecosystems=ecosystems,
         services=frozenset(job.services),
@@ -185,23 +188,23 @@ def _job_with_compilers(
 
 def _enables(value: str) -> bool:
     """Whether an action input's value is known and switches something on (`vcvarsall: false` does not)."""
-    return "${{" not in value and value.strip().lower() not in ("", "false", "off", "no", "0")
+    return "${{" not in value and not turned_off(value)
 
 
 def _evidence(job: CiJob, facts: Iterable[Command | ActionStep]) -> str:
     """What a job shows about its tools: image, environment, commands (variables substituted), and actions with their
     known, switched-on inputs.
 
-    Step names, conditions, unevaluated inputs, and variables naming an image (the job's own image is already there)
-    show nothing.
+    Step names, conditions, unevaluated inputs, variables naming an image (the job's own image is already there), and
+    commands that only print or ignore their words (`echo "Clang Format"`, #923) show nothing.
     """
-    lines = [f"image: {job.image}"] if job.image else []
+    lines = [f"image: {image}" for image in (job.image,) if image]
     lines += [f"{name}: {value}" for name, value in job.env.items() if not name.upper().endswith("IMAGE")]
     for fact in facts:
         if isinstance(fact, ActionStep):
             lines.append(f"uses: {fact.uses}")
             lines += [f"{name}: {value}" for name, value in fact.inputs.items() if _enables(value)]
-        else:
+        elif not runs_nothing(fact):
             assignments = (f"{name}={value}" for name, value in fact.env.items() if job.env.get(name) != value)
             lines.append(" ".join((*assignments, *_compiler_evidence(resolved(fact)))))
     return "\n".join(lines)
@@ -266,7 +269,7 @@ def _job(
     project: Project,
     pinned: Mapping[str, str],
     *,
-    compiled: bool = True,
+    compiled: bool,
 ) -> Job:
     """A job as the checks see it. A parsed job's compilers and toolchains come from its matrix, then its commands; a
     heuristic job's from the whole file."""
@@ -274,6 +277,7 @@ def _job(
     evidence = _evidence(job, facts)
     texts = (project.read_text(job.origin.path),) if job.heuristic else (_matrix_text(job.matrix), evidence)
     compilers = next((found for text in texts if (found := detect_compilers(text))), [])
+    fortran = next((found for text in texts if (found := detect_fortran_compilers(text))), [])
     run = tuple(resolved(command) for command in commands)
     return _job_with_compilers(
         job,
@@ -287,6 +291,7 @@ def _job(
         detect_ecosystems(texts, run),
         heuristic=job.heuristic,
         compiled=compiled,
+        fortran=fortran,
     )
 
 
@@ -302,38 +307,40 @@ def job_facts(facts: Facts, project: Project) -> Iterator[Job]:
     return (
         _within(_job(job, tuple(by_job.get(job.id, ())), project, pinned, compiled=compiled), within)
         for job in facts.of(CiJob)
-        if job.builds and not _builds_nothing(by_job.get(job.id, ()), facts)
+        if job.builds and not _builds_nothing(job, by_job.get(job.id, ()), facts)
     )
 
 
-def _builds_nothing(steps: Iterable[Command | ActionStep], facts: Facts) -> bool:
-    """Whether a job neither builds nor tests: it uses only placeholder or inert actions (upstream #489), or actions
-    whose commands are read, and every command it runs only formats code (#682), lints the CI configuration (#745),
-    handles files or publishes (#724).
-    Other GitHub actions may build (CodeQL's autobuild)."""
+def _builds_nothing(job: CiJob, steps: Iterable[Command | ActionStep], facts: Facts) -> bool:
+    """Whether a job neither builds nor tests (docs/rules.md section 5, #773): no command it runs builds, compiles
+    or tests, none could not be read, and its actions are placeholders, inert (upstream #489) or read. Other GitHub
+    actions may build (CodeQL's autobuild), and so may a heuristic job, whose commands are not read. A job that only
+    prints is left to the placeholder rule (upstream #480)."""
     steps = tuple(steps)
     commands = [step for step in steps if isinstance(step, Command)]
     read = {command.origin for command in commands if command.line.startswith("uses: ")}
     actions = (step for step in steps if isinstance(step, ActionStep))
-    idle = _idle_programs(commands)
     return (
-        bool(steps)
-        and all(command.words[:1] in idle or _only_reads(command, facts) for command in commands)
+        not job.heuristic
+        and bool(steps)
+        and not (commands and all(command.words[:1] in _DO_NOTHING for command in commands))
+        and not _builds_or_tests(job, commands, facts)
         and all(step.origin in read or _runs_none(action_repository(step.uses)) for step in actions)
     )
 
 
-def _idle_programs(commands: Iterable[Command]) -> frozenset[tuple[str, ...]]:
-    """The programs that build nothing in a job running `commands`, each as a command's first word: those that
-    handle files or publish and, beside one of them, those that do nothing (`|| true`). A job of the latter alone is
-    a placeholder's (upstream #480)."""
-    handling = _HANDLE_FILES & {command.words[:1] for command in commands}
-    return _HANDLE_FILES | _DO_NOTHING if handling else frozenset()
+def _builds_or_tests(job: CiJob, commands: Iterable[Command], facts: Facts) -> bool:
+    """Whether a command of the job builds, compiles or tests, or what one runs is not read: an unknown it led to,
+    or a project script no command is read from (`python build.py`)."""
+    read_from = {fact.origin.path for fact in facts.of(Command)}
+    return any(fact.job == job.id and fact.hides == "commands" for fact in facts.of(Unknown)) or any(
+        builds(command) or _tests(command, facts) or script(command) not in (None, *read_from) for command in commands
+    )
 
 
-def _only_reads(command: Command, facts: Facts) -> bool:
-    """Whether `command` is the run of a tool that builds nothing: a formatter's, or a CI configuration linter's."""
-    return any(not set(tool.can) - _BUILD_NOTHING and tool.claims(command, facts) is not None for tool in known_tools())
+def _tests(command: Command, facts: Facts) -> bool:
+    """Whether `command` is the run of a tool that tests (`capabilities_that_test`)."""
+    return any(_TESTS & set(tool.can) and tool.claims(command, facts) is not None for tool in known_tools())
 
 
 def _runs_none(repository: str) -> bool:
@@ -388,7 +395,7 @@ def strings(value: object) -> dict[str, str]:
     """A YAML mapping of scalars (an `env:` or `with:` block) as strings; empty for anything else."""
     if not isinstance(value, Mapping):
         return {}
-    return {str(key): str(item).lower() if isinstance(item, bool) else str(item) for key, item in value.items()}
+    return {str(key): scalar(item) for key, item in value.items()}
 
 
 _JOBS = "the jobs and commands"
@@ -453,9 +460,9 @@ def _heuristic_facts(ci_file: CiFile, text: str, reason: str) -> Iterator[Fact]:
 
 def _outside_trigger(provider: str) -> str:
     """What a provider whose triggers are set outside the repository needs to run a command before merge, else ""
-    (`policy/ci_setup.toml [trigger]`, rule 5)."""
-    trigger = policy_tables.load("ci_setup")["trigger"].get(provider, "")
-    if not trigger.startswith("outside"):
+    (`policy/ci_setup.toml [trigger]`, docs/rules.md section 5)."""
+    trigger = policy_tables.load("ci_setup")["trigger"].get(provider)
+    if trigger is None or not trigger.startswith("outside"):
         return ""
     return f"the {provider} trigger set outside the repository runs it before merge"
 

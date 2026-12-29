@@ -5,20 +5,32 @@ from __future__ import annotations
 import json
 import unittest
 
+from project_validator.about import about
 from project_validator.checks.coverage import coverage
 from project_validator.cli import EXIT_FAILURE, EXIT_USAGE
 from project_validator.core import Placed, Project, Result, Status
 from project_validator.ecosystems.model import toml_members
 from project_validator.ecosystems.python import _code_elsewhere
 from project_validator.ecosystems.rust import _path_dependencies
-from project_validator.facts import CiJob, Command, Unknown
-from project_validator.facts.auxiliary import Selectors, auxiliary_label
+from project_validator.facts import CiJob, Command, Facts, Origin, Unknown
+from project_validator.facts.auxiliary import (
+    TEST_CODE,
+    AuxiliaryCode,
+    Failsafe,
+    NamedCode,
+    Selectors,
+    auxiliary_label,
+    measured_as,
+    selectors,
+)
 from project_validator.facts.structure import Unit
 from project_validator.grid import MARKS
 from project_validator.questions.analysis import static_analysis
 from project_validator.questions.strict_mode import strict_mode_answers
+from tests.layouts.github_action import ACTION
 from tests.support import GITHUB_WORKFLOW, checks_named, json_output, make_context, temp_project
 from tests.test_cli import run_cli
+from tests.test_github_action import SELF_TEST
 
 
 def _workflow(*steps: tuple[str, str | None]) -> dict[str, str]:
@@ -171,8 +183,9 @@ class UnitTests(unittest.TestCase):
         files["fuzz/src/lib.rs"] = "#[test]\nfn t() { assert!(true); }\n"
         self.assertEqual([place.unit for place in _check("tests-run", files).places], [".", "fuzz"])
 
-    def test_a_benchmark_unit_is_product_and_a_template_unit_is_not_asked(self) -> None:
-        """Benchmark apps are product until named; generator templates need no tests or lock files (puma, fluentd)."""
+    def test_benchmark_and_template_units_are_product(self) -> None:
+        """Benchmark apps are product until named; a generator's template is product in its language, asked the
+        same (puma, fluentd; #811)."""
         files = {
             "Gemfile": "source 'https://rubygems.org'\ngem 'rake'\n",
             "Gemfile.lock": "GEM\n",
@@ -187,10 +200,11 @@ class UnitTests(unittest.TestCase):
         for name in ("tests-run", "dependency-management"):
             with self.subTest(name), temp_project(files) as root:
                 result = checks_named(name)[0].run(make_context(root))
-                self.assertEqual([place.unit for place in result.places], [".", "benchmarks/sinatra"], result)
+                places = [place.unit for place in result.places]
+                self.assertEqual(places, [".", "benchmarks/sinatra", "templates/new_gem"], result)
 
-    def test_a_templates_migrations_are_not_the_products(self) -> None:
-        """A project template's migrations are not checked beside the product's (koyo, upstream #188)."""
+    def test_a_templates_migrations_are_checked_beside_the_products(self) -> None:
+        """A project template's migrations are product in their language (koyo, upstream #188; #811)."""
         files = {
             "package.json": json.dumps({"name": "app"}),
             "migrations/0001-init.sql": "create table a (id int);\n",
@@ -199,7 +213,7 @@ class UnitTests(unittest.TestCase):
         }
         with temp_project(files) as root:
             result = checks_named("migration-safety")[0].run(make_context(root))
-            self.assertEqual([place.unit for place in result.places], ["."], result)
+            self.assertEqual([place.unit for place in result.places], [".", "blueprints/standard"], result)
 
     def test_a_nested_build_file_that_is_no_project_of_its_own_is_its_parents(self) -> None:
         """CMake subdirectories, `{"type": "module"}` package.json files and fixture manifests join the unit above."""
@@ -224,7 +238,7 @@ class MonorepoCoverageTests(unittest.TestCase):
 
     def test_a_run_outside_the_project_covers_none_of_it(self) -> None:
         result = _coverage({**MIXED, **_workflow(("cd /tmp/other && gcovr --xml x", None))})
-        self.assertIn("C++: no branch coverage measurement found in what CI runs", result.message)
+        self.assertIn("C++ and Python: no branch coverage measurement found in what CI runs", result.message)
 
     def test_a_run_from_the_root_covers_every_unit(self) -> None:
         result = _coverage({**WORKSPACES, **_workflow(("npx c8 --check-coverage --branches 80 node --test", None))})
@@ -311,6 +325,20 @@ class WorkspaceScriptTests(unittest.TestCase):
         self.assertEqual(_scripts({**npm, **_workflow(("nx graph", None), ("lerna version", None))}), [])
         broken = {"package.json": "{}", "pnpm-workspace.yaml": "packages: [", **MEMBERS}
         self.assertEqual(_scripts({**broken, **_workflow(("pnpm -r test", None))}), [])
+
+    def test_package_json_and_pnpm_workspaces_add_up_wherever_the_workspace_is(self) -> None:
+        both = {
+            "package.json": json.dumps({"workspaces": ["packages/a"]}),
+            "pnpm-workspace.yaml": "packages: [packages/b/]\n",
+        }
+        alone = {"pnpm-workspace.yaml": "packages: ['packages/*']\n"}
+        expected = [(("vitest", "a"), "packages/a"), (("vitest", "b"), "packages/b")]
+        for files in (both, alone):
+            with self.subTest(files=files):
+                self.assertEqual(_scripts({**files, **MEMBERS, **_workflow(("pnpm -r test", None))}), expected)
+        nested = {f"js/{path}": text for path, text in {**alone, **MEMBERS}.items()}
+        found = _scripts({**nested, **_workflow(("pnpm -r test", "js"))})
+        self.assertEqual(found, [(("vitest", "a"), "js/packages/a"), (("vitest", "b"), "js/packages/b")])
 
     def test_a_filter_naming_packages_runs_only_their_scripts(self) -> None:
         named = {
@@ -536,9 +564,10 @@ class LocalActionTests(unittest.TestCase):
         self.assertEqual(set(commands), {("echo", "once")})
 
 
+# The product outweighs the script: auxiliary code at a third of the lines is product (docs/rules.md section 3).
 HELPER_SCRIPTS = {
     "CMakeLists.txt": "project(app CXX)\n",
-    "src/main.cpp": "",
+    "src/main.cpp": "int main() {\n" + "  int x = 0;\n" * 6 + "  return x;\n}\n",
     "scripts/release.py": "import sys\n",
     **_workflow(("cmake --build build", None)),
 }
@@ -562,8 +591,24 @@ def _ecosystems(result: Result) -> set[str]:
     return {place.ecosystem for place in result.places}
 
 
+class LanguageNamedTests(unittest.TestCase):
+    """jsbeeb (#738): with more than one language, a result names its language, even when one is asked."""
+
+    def test_a_result_names_its_language_when_the_project_has_more_than_one(self) -> None:
+        files = {"package.json": "{}", "src/app.js": "const a = 1;\n", "tools/gen.py": "a = 1\n"}
+        self.assertTrue(_check("type-checking", files).message.startswith("Python: no type checker runs"))
+
+    def test_an_ecosystem_of_no_language_is_named_by_its_label(self) -> None:
+        files = {"CMakeLists.txt": "project(a C)\nadd_executable(a a.c)\n", "a.c": "int main(void) { return 0; }\n"}
+        result = _check("static-analysis", {**files, "tools/gen.py": "a = 1\n"})
+        self.assertIn("CMake", result.message.split(":")[0], result.message)
+
+    def test_a_project_of_one_language_is_not_labelled(self) -> None:
+        self.assertTrue(_check("type-checking", {"tools/gen.py": "a = 1\n"}).message.startswith("no type checker runs"))
+
+
 class AuxiliaryCodeTests(unittest.TestCase):
-    """Code named by `--auxiliary` is judged but only warns, and only by the checks auxiliary code is asked.
+    """Code named by `--auxiliary` is judged, at half weight, and only by the checks auxiliary code is asked.
 
     The report says what named the code auxiliary.
     """
@@ -585,7 +630,7 @@ class AuxiliaryCodeTests(unittest.TestCase):
                 self.assertEqual((python.result.status, python.auxiliary), (Status.FAIL, ()))
                 self.assertNotIn("auxiliary", result.message + "".join(result.details))
 
-    def test_code_named_auxiliary_by_its_role_warns_where_asked_and_is_skipped_elsewhere(self) -> None:
+    def test_code_named_auxiliary_by_its_role_is_judged_where_asked_and_skipped_elsewhere(self) -> None:
         for name in (*PRACTICES, "platform-matrix"):
             with self.subTest(name):
                 result = _check(name, HELPER_SCRIPTS, ("tooling",))
@@ -593,36 +638,145 @@ class AuxiliaryCodeTests(unittest.TestCase):
                 if name in ("coverage", "tests-run", "platform-matrix"):
                     self.assertEqual(python.result.status, Status.SKIP)
                     continue
-                self.assertEqual((python.result.status, python.auxiliary), (Status.WARN, ("tooling",)))
+                self.assertEqual((python.result.status, python.auxiliary), (Status.FAIL, ("tooling",)))
                 self.assertIn("Python (auxiliary: tooling): ", result.message)
                 self.assertNotIn(REPEATED, "".join(result.details))
 
     def test_code_is_named_by_its_language_or_ecosystem_or_a_directory_as_given(self) -> None:
-        for named, ecosystem in (("Python", "Python"), ("scripts/", "Python"), ("c++", "C++")):
+        for named, ecosystem in (("Python", "Python"), ("scripts/", "Python")):
             with self.subTest(named):
                 result = _check("static-analysis", HELPER_SCRIPTS, (named,))
                 place = _place(result, ecosystem)
-                self.assertEqual((place.result.status, place.auxiliary), (Status.WARN, (named,)))
+                self.assertEqual((place.result.status, place.auxiliary), (Status.FAIL, (named,)))
                 self.assertIn(f"{ecosystem} (auxiliary: {named}): ", result.message)
+
+    def test_named_code_at_a_third_of_its_units_code_is_product_and_the_report_says_so(self) -> None:
+        """The failsafe (docs/rules.md section 3): naming the product's own language changes nothing, said once."""
+        with temp_project(HELPER_SCRIPTS) as root:
+            context = make_context(root, auxiliary=("c++",))
+            result = checks_named("static-analysis")[0].run(context)
+            notes = [detail.text for detail in about(context) if detail.subject == "failsafe"]
+        self.assertEqual(_place(result, "C++").auxiliary, ())
+        self.assertEqual(notes, ["c++ in .: 82% of the unit's code lines, so it is product"])
+
+    def test_a_unit_of_named_code_alone_is_weighed_against_the_repository(self) -> None:
+        """A unit with no product code is measured against the whole repository's code (2026-12-25)."""
+        tools = {"tools/pyproject.toml": "[project]\nname = 'gen'\n", "tools/gen.py": "x = 1\n"}
+        for lines, auxiliary in ((1, ("tools/",)), (6, ())):
+            with (
+                self.subTest(lines=lines),
+                temp_project({**HELPER_SCRIPTS, **tools, "tools/gen.py": "x = 1\n" * lines}) as root,
+            ):
+                result = checks_named("static-analysis")[0].run(make_context(root, auxiliary=("tools/",)))
+                [tools_place] = [place for place in result.places if place.unit == "tools"]
+                self.assertEqual(tools_place.auxiliary, auxiliary)
+
+    def test_build_files_are_code_lines(self) -> None:
+        """A CMake project's build files weigh with its code: a one-line tool beside them stays auxiliary."""
+        files = {**HELPER_SCRIPTS, "scripts/release.py": "import sys\n" * 5, "cmake/options.cmake": "set(X 1)\n" * 40}
+        result = _check("static-analysis", files, primary=("c++",))
+        self.assertEqual(_place(result, "Python").auxiliary, ("outside --primary c++",))
+
+    def test_named_code_counts_together(self) -> None:
+        """Three named folders of a fifth of the code each are product together."""
+        files = {"src/a.py": "x = 1\n" * 4, **{f"{name}/b.py": "x = 1\n" * 2 for name in ("one", "two", "three")}}
+        result = _check("static-analysis", files, ("one/", "two/", "three/"))
+        self.assertEqual([place.auxiliary for place in result.places], [()])
+
+    def test_the_note_names_each_name_counted_together(self) -> None:
+        files = {"src/a.py": "x = 1\n" * 4, **{f"{name}/b.py": "x = 1\n" * 2 for name in ("one", "two")}}
+        with temp_project(files) as root:
+            notes = [
+                detail.text
+                for detail in about(make_context(root, auxiliary=("one/", "two/")))
+                if detail.subject == "failsafe"
+            ]
+        self.assertEqual(notes, ["one/, two/ in .: 50% of the unit's code lines, so it is product"])
+
+    def _failsafe_notes(self, padding: dict[str, str]) -> list[str]:
+        """The failsafe's notes for tools/ beside 4 lines of product and `padding`."""
+        files = {"src/a.py": "x = 1\n" * 4, "tools/b.py": "x = 1\n" * 2, **padding}
+        with temp_project(files) as root:
+            return [
+                detail.text
+                for detail in about(make_context(root, auxiliary=("tools/",)))
+                if detail.subject == "failsafe"
+            ]
+
+    def test_tests_are_not_counted(self) -> None:
+        """A unit's tests pad no count: the named code is a third of the code beside them."""
+        notes = self._failsafe_notes({"tests/test_a.py": "def test_a():\n    pass\n" * 50})
+        self.assertEqual(notes, ["tools/ in .: 33% of the unit's code lines, so it is product"])
+
+    def test_vendored_code_is_not_counted(self) -> None:
+        """Vendored code pads no count: a notebook, whose code cells count where other vendored files have no lines."""
+
+        def notebook(lines: int) -> str:
+            return json.dumps({"cells": [{"cell_type": "code", "source": ["x = 1\n"] * lines}]})
+
+        files = {"a.ipynb": notebook(4), "tools/b.ipynb": notebook(2), "third_party/c.ipynb": notebook(100)}
+        with temp_project(files) as root:
+            found = about(make_context(root, auxiliary=("tools/",)))
+        notes = [detail.text for detail in found if detail.subject == "failsafe"]
+        self.assertEqual(notes, ["tools/ in .: 33% of the unit's code lines, so it is product"])
+
+    def test_data_is_measured_in_files_against_the_units_data(self) -> None:
+        """Named data at a third of the unit's data files is product, however few its lines (docs/rules.md section 3).
+
+        Data is counted in files: binary files hold no lines.
+        """
+        files = {"src/a.py": "x = 1\n" * 30, "data/big.json": "[\n" + "1,\n" * 99 + "1\n]\n"}
+        icons = {f"icons/{name}.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>\n' for name in ("a", "b")}
+        with temp_project({**files, **icons}) as root:
+            context = make_context(root, auxiliary=("icons/",))
+            result = checks_named("data-wellformed")[0].run(context)
+            notes = [detail.text for detail in about(context) if detail.subject == "failsafe"]
+        self.assertEqual([place.auxiliary for place in result.places if place.ecosystem == "File formats"], [()])
+        self.assertEqual(notes, ["icons/ in .: 67% of the unit's data files, so it is product"])
+
+    def test_lock_files_are_not_counted(self) -> None:
+        """A package manager writes its lock files: they pad no count."""
+        files = {
+            "package.json": '{"name": "a"}\n',
+            "package-lock.json": '{"lockfileVersion": 3}\n',
+            "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+            "data/a.json": "{}\n",
+            "src/a.js": "x = 1\n" * 30,
+        }
+        result = _check("data-wellformed", files, ("data/",))
+        self.assertEqual([place.auxiliary for place in result.places if place.ecosystem == "Data"], [()])
+
+    def test_a_notebook_counts_its_code_cells(self) -> None:
+        """A notebook's outputs are no code: its code cells' lines are counted, not the file's."""
+        output = {"output_type": "display_data", "data": {"image/png": ["A" * 70 + "\n"] * 200}, "metadata": {}}
+        cell = {"cell_type": "code", "source": ["x = 1\n"], "outputs": [output], "metadata": {}, "execution_count": 1}
+        notebook = json.dumps({"cells": [cell], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}, indent=1)
+        files = {"src/a.py": "x = 1\n" * 30, "notebooks/plot.ipynb": notebook}
+        result = _check("static-analysis", files, ("notebooks/",))
+        self.assertEqual(
+            [place.auxiliary for place in result.places if place.ecosystem == "Jupyter"], [("notebooks/",)]
+        )
 
     def test_a_finding_about_auxiliary_code_alone_is_labelled_too(self) -> None:
         result = _check("type-checking", HELPER_SCRIPTS, ("tooling",))  # C++ is skipped: no known type checker
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertTrue(result.message.startswith("Python (auxiliary: tooling): no type checker runs"), result.message)
         self.assertTrue(all(detail.startswith("Python (auxiliary: tooling): ") for detail in result.details))
         self.assertNotIn(REPEATED, "".join(result.details))
 
     def test_the_label_names_everything_that_named_the_code(self) -> None:
         result = _check("static-analysis", {**HELPER_SCRIPTS, "docs/conf.py": ""}, ("tooling", "docs"))
-        self.assertIn("; Python (auxiliary: docs, tooling): ", result.message)
+        self.assertIn(" and Python (auxiliary: docs, tooling): ", result.message)
 
-    def test_auxiliary_code_beside_the_product_s_in_one_place_is_labelled_there(self) -> None:
-        """Kotlin named auxiliary beside Java, both JVM in the root: the message says which is auxiliary."""
+    def test_auxiliary_code_beside_the_product_s_in_one_unit_has_its_own_place(self) -> None:
+        """Kotlin named auxiliary beside Java, both JVM in the root: a place each, only Kotlin's auxiliary (#934)."""
         files = {"build.gradle": "plugins { id 'java' }\n", "src/main/java/A.java": "", "tools/B.kt": ""}
-        jvm = _place(_check("static-analysis", files, ("kotlin",)), "JVM")
-        self.assertIn("; Kotlin (auxiliary: kotlin): no static analyzer runs", jvm.result.message)
-        self.assertTrue(jvm.result.message.startswith("Java: no static analyzer runs"), jvm.result.message)
-        self.assertNotIn(REPEATED, "".join(jvm.result.details))
+        result = _check("static-analysis", files, ("kotlin",))
+        java, kotlin = (place for place in result.places if place.ecosystem == "JVM")
+        self.assertEqual((java.auxiliary, kotlin.auxiliary), ((), ("kotlin",)))
+        self.assertTrue(java.result.message.startswith("no static analyzer runs"), java.result.message)
+        self.assertIn("Java and Kotlin (auxiliary: kotlin): no static analyzer runs", result.message)
+        self.assertNotIn(REPEATED, "".join(kotlin.result.details))
 
     def test_a_run_in_the_scripts_directory_or_from_the_root_counts(self) -> None:
         for directory, auxiliary in (("scripts", ()), (None, ()), ("scripts", ("tooling",)), (None, ("tooling",))):
@@ -642,8 +796,32 @@ class AuxiliaryCodeTests(unittest.TestCase):
         files = {"pyproject.toml": "[project]\nname = 'app'\n", "src/app.py": "", "scripts/release.py": ""}
         files |= _workflow(("ruff check .", "scripts"))
         self.assertEqual(_place(_check("static-analysis", files), "Python").result.status, Status.PASS)
-        named = _place(_check("static-analysis", files, ("tooling",)), "Python")
-        self.assertEqual((named.result.status, named.auxiliary), (Status.FAIL, ()))
+        named = _check("static-analysis", files, ("tooling",))
+        python = [(place.auxiliary, place.result.status) for place in named.places if place.ecosystem == "Python"]
+        # The scripts are a place of their own beside the product's (#714).
+        self.assertEqual(python, [((), Status.FAIL), (("tooling",), Status.PASS)])
+
+    def test_named_code_a_practice_reaches_is_a_place_of_its_own(self) -> None:
+        """A setting reaching the unit reaches its named code too: the same answer, in an auxiliary place (#714)."""
+        files = {
+            "CMakeLists.txt": "project(app CXX)\nadd_compile_options(-Wall)\n"
+            "add_executable(app src/a.cpp tools/gen.cpp)\n",
+            "src/a.cpp": "int main() {\n  return 0;\n}\n",
+            "tools/gen.cpp": "int gen() { return 1; }\n",
+            **_workflow(("cmake -B build && cmake --build build", None)),
+        }
+        result = _check("compiler-warnings", files, ("tools/",))
+        cxx = [(place.auxiliary, place.result.status) for place in result.places if place.ecosystem == "C++"]
+        self.assertEqual(cxx, [((), Status.WARN), (("tools/",), Status.WARN)])
+
+    def test_named_data_files_are_a_place_of_their_own(self) -> None:
+        """A broken JSON file in named code is its auxiliary place's, not the product's (#714)."""
+        product = {f"data/{name}.json": "{}" for name in ("a", "b", "c")}
+        files = {"package.json": '{"name": "app"}', **product, "tools/b.json": "{"}
+        result = _check("data-wellformed", files, ("tools/",))
+        said = [(place.auxiliary, place.result.message) for place in result.places]
+        parse = "4 JSON files parse today, but nothing in CI checks them"
+        self.assertEqual(said, [((), parse), (("tools/",), "1 JSON file does not parse")])
 
     def test_vendored_code_is_not_judged(self) -> None:
         files = {**HELPER_SCRIPTS, "third_party/tool/helper.py": ""}
@@ -656,7 +834,7 @@ class AuxiliaryCodeTests(unittest.TestCase):
         result = _check("static-analysis", scripts)
         self.assertEqual((result.status, _place(result, "Python").auxiliary), (Status.FAIL, ()))
         named = _check("static-analysis", scripts, ("scripts/",))
-        self.assertEqual((named.status, _place(named, "Python").auxiliary), (Status.WARN, ("scripts/",)))
+        self.assertEqual((named.status, _place(named, "Python").auxiliary), (Status.FAIL, ("scripts/",)))
 
     def test_test_helpers_can_be_named_without_losing_the_tests(self) -> None:
         files = {**HELPER_SCRIPTS, "tests/check.py": ""}
@@ -664,7 +842,7 @@ class AuxiliaryCodeTests(unittest.TestCase):
         files |= _workflow(("ctest --test-dir build", None))
         del files["scripts/release.py"]
         python = _place(_check("static-analysis", files), "Python")
-        self.assertEqual((python.result.status, python.auxiliary), (Status.WARN, ("only in test code",)))
+        self.assertEqual((python.result.status, python.auxiliary), (Status.FAIL, ("only in test code",)))
         named = _check("tests-run", files, ("test",))
         self.assertEqual(_place(named, "C++").result.status, Status.PASS, named.message)
         self.assertEqual(_place(named, "Python").result.status, Status.SKIP)
@@ -734,14 +912,14 @@ class AuxiliaryCodeTests(unittest.TestCase):
             self.assertEqual(code, EXIT_FAILURE)
             [report] = json_output(output, "results")
             [python] = [place for place in report["places"] if place["ecosystem"] == "Python"]
-            self.assertEqual((python["status"], python["auxiliary"]), ("WARN", ["tooling"]))
+            self.assertEqual((python["status"], python["auxiliary"]), ("FAIL", ["tooling"]))
             self.assertIn("Python (auxiliary: tooling): ", report["message"])
             code, grid, _ = run_cli(*arguments, "--format", "markdown")
-            self.assertIn(f"| {MARKS[Status.WARN]} |", grid)
+            self.assertIn(f"| {MARKS[Status.FAIL]} | {MARKS[Status.FAIL]} |", grid)
             self.assertIn("| Python (auxiliary: tooling) |", grid)
             self.assertNotIn("(auxiliary) |", grid)
             code, facts, _ = run_cli(*arguments, "--facts")
-            named = {"named": ["tooling"], "implied": [], "primary": [], "stray": []}
+            named = {"named": ["tooling"], "implied": [], "primary": [], "own": []}
             self.assertIn({"kind": "AuxiliaryCode", "origin": ".", **named}, json_output(facts, "facts"))
 
     def test_the_answers_say_what_named_the_code(self) -> None:
@@ -758,6 +936,103 @@ class AuxiliaryCodeTests(unittest.TestCase):
             answers = strict_mode_answers("Shell", make_context(root, auxiliary=("tooling",)).facts)
         expected = {"language": "Shell", "unit": ".", "scripts": [["scripts/release.sh", ""]]}
         self.assertEqual(answers.as_dict(), {"language": "Shell", "units": [expected], "auxiliary": {".": ["tooling"]}})
+
+
+class SelectorsTests(unittest.TestCase):
+    def test_the_facts_names_and_listed_paths_make_the_selectors(self) -> None:
+        self.assertEqual(selectors(Facts()), Selectors.parse(()))
+        named = AuxiliaryCode(origin=Origin(path="."), named=("docs",), implied=("Shell",), primary=("python",))
+        listed = NamedCode(origin=Origin(path="."), auxiliary=(("gen/x.py", "written by a generator"),))
+        found = Selectors.parse(("docs",), ("Shell",), ("python",), ("gen/x.py",))
+        self.assertEqual(selectors(Facts([named, listed])), found)
+
+    def test_named_gives_the_name_making_code_auxiliary_the_failsafe_aside(self) -> None:
+        """#714: what names code auxiliary, by its language too, even where the failsafe keeps it product; tests'
+        implied labels are no name."""
+        named = Selectors.parse(("python",), ("Shell",))
+        sources: list[tuple[str, str | None, int]] = [("src/a.c", "C", 1), ("tools/b.py", "Python", 1)]
+        kept = named.failsafe(sources, ["."])
+        self.assertEqual(kept.matching("tools/b.py", "Python"), "")
+        self.assertEqual((kept.named("tools/b.py", "Python"), kept.named("tools/b.py", None)), ("python", ""))
+        self.assertEqual(named.matching("tests/t.sh", "Shell"), "only in test code")
+        self.assertEqual(named.named("tests/t.sh", "Shell"), "")
+
+    def test_files_are_measured_as_code_data_or_not_at_all(self) -> None:
+        cases: dict[str | None, str] = {
+            "Python": "code",
+            "CMake": "code",
+            "Jupyter": "code",
+            "Dockerfile": "code",
+            "JSON": "data",
+        }
+        cases |= {"PNG": "data", "Markdown documentation": "", "MkDocs": "", None: ""}
+        self.assertEqual({language: measured_as(language) for language in cases}, cases)
+
+    def test_the_failsafe_makes_product_what_is_a_third_of_its_kind(self) -> None:
+        named = Selectors.parse(("tools/", "data/"))
+        sources: list[tuple[str, str | None, int]] = [("src/a.py", "Python", 2), ("tools/b.py", "Python", 1)]
+        sources += [("data/a.json", "JSON", 1)]
+        sources += [("a.json", "JSON", 1), ("b.json", "JSON", 1), ("logo.png", "PNG", 1), ("README.md", None, 9)]
+        found = named.failsafe(sources, ["."])
+        flipped = Failsafe(origin=Origin(path="."), names=("tools/",), percent=33, kind="code")
+        self.assertEqual(dict(found.product_units), {(".", "code"): flipped})
+        self.assertEqual((found.matching("tools/b.py", "Python"), found.matching("data/a.json", "JSON")), ("", "data/"))
+        self.assertIs(named.failsafe(sources[:1], ["."]), named)
+
+    def test_a_unit_of_named_code_alone_is_measured_against_the_repository(self) -> None:
+        sources = [("src/a.py", "Python", 4), ("tools/b.py", "Python", 1), ("gen/c.py", "Python", 3)]
+        found = Selectors.parse(("tools/", "gen/")).failsafe(sources, [".", "tools", "gen"])
+        self.assertEqual(
+            {place: (fact.percent, fact.of_repository) for place, fact in found.product_units.items()},
+            {("gen", "code"): (38, True)},
+        )
+
+    def test_the_failsafe_s_facts_make_the_same_selectors(self) -> None:
+        named = Selectors.parse(("tools/",))
+        flipped = Failsafe(origin=Origin(path="tools"), names=("tools/",), percent=50, kind="code")
+        found = named.with_failsafe([flipped], [".", "tools"])
+        self.assertEqual(
+            (found.matching("tools/b.py", "Python"), found.matching("tools/b.json", "JSON")), ("", "tools/")
+        )
+        self.assertIs(named.with_failsafe([], ["."]), named)
+
+    def test_an_ecosystem_s_own_code_is_its_own_in_its_languages(self) -> None:
+        """A site's folder: its own languages and files of no language are its own; other code there is set apart."""
+        named = Selectors.parse((), own=[("docs", "Documentation site")])
+        found = [
+            named.matching(path, language)
+            for path, language in (
+                ("docs/mkdocs.yml", "MkDocs"),
+                ("docs/Makefile", None),
+                ("docs/hooks.py", "Python"),
+                ("src/a.py", "Python"),
+            )
+        ]
+        self.assertEqual(found, ["", "", "Documentation site", ""])
+
+    def test_the_failsafe_measures_a_unit_with_product_code_against_itself(self) -> None:
+        """tools/ is a third of the root's code, though not of the repository's; at exactly the share, it is product."""
+        sources: list[tuple[str, str | None, int]] = [("README.md", None, 9), ("src/a.py", "Python", 2)]
+        sources += [("tools/b.py", "Python", 1), ("other/c.py", "Python", 9)]
+        found = Selectors.parse(("tools/",)).failsafe(sources, [".", "other"])
+        self.assertEqual(set(found.product_units), {(".", "code")})
+        exact = [("src/a.py", "Python", 67), ("tools/b.py", "Python", 33)]
+        self.assertEqual(set(Selectors.parse(("tools/",)).failsafe(exact, ["."]).product_units), {(".", "code")})
+
+    def test_in_a_failsafe_unit_test_code_and_files_of_no_language(self) -> None:
+        """The failsafe leaves test code test code; a named file of no language goes with the unit's code."""
+        named = Selectors.parse(("tools/",), ("Python",))
+        flipped = Failsafe(origin=Origin(path="."), names=("tools/",), percent=50, kind="code")
+        found = named.with_failsafe([flipped], ["."])
+        self.assertEqual(found.matching("tests/test_a.py", "Python"), TEST_CODE)
+        self.assertEqual(found.matching("tools/Makefile", None), "")
+
+    def test_a_file_s_own_name_tells_no_role(self) -> None:
+        """`src/test` is a file in a source root, not a test directory, unless given as a directory."""
+        named = Selectors.parse(("test",))
+        self.assertEqual(
+            (named.matching("src/test", "Shell"), named.matching("src/test", "Shell", directory=True)), ("", "test")
+        )
 
 
 class PrimaryTests(unittest.TestCase):
@@ -788,7 +1063,7 @@ class PrimaryTests(unittest.TestCase):
     def test_the_other_languages_are_judged_as_auxiliary_code(self) -> None:
         result = _check("static-analysis", HELPER_SCRIPTS, primary=("c++",))
         python = _place(result, "Python")
-        self.assertEqual((python.result.status, python.auxiliary), (Status.WARN, ("outside --primary c++",)))
+        self.assertEqual((python.result.status, python.auxiliary), (Status.FAIL, ("outside --primary c++",)))
         self.assertIn("Python (outside --primary c++): ", result.message)
 
     def test_primary_and_auxiliary_together_are_a_usage_error(self) -> None:
@@ -807,7 +1082,8 @@ class AuxiliaryLabelTests(unittest.TestCase):
     def test_what_the_options_named_is_said_as_given(self) -> None:
         self.assertEqual(auxiliary_label(("docs", "tooling")), "auxiliary: docs, tooling")
         self.assertEqual(auxiliary_label(("outside --primary c++",)), "outside --primary c++")
-        self.assertEqual(auxiliary_label(("only in a few stray files",)), "only in a few stray files")
+        # Worded like a role's label but naming none: said as given, once.
+        self.assertEqual(auxiliary_label(("only in vendor",)), "only in vendor")
 
     def test_each_kind_is_said_once(self) -> None:
         self.assertEqual(auxiliary_label(("only in test code", "tooling")), "tests only, auxiliary: tooling")
@@ -844,3 +1120,49 @@ class SelectorTests(unittest.TestCase):
             with self.subTest(named), self.assertRaises(ValueError) as refused:
                 Selectors.parse((named,))
             self.assertIn(f"--auxiliary {named}: ", str(refused.exception))
+
+
+class DefinitionFileTests(unittest.TestCase):
+    """Which definition files inside a unit apply to it (`questions/tooling.py`)."""
+
+    def test_a_self_test_in_a_ci_folder_tests_the_action_even_when_ci_code_is_auxiliary(self) -> None:
+        files = {"action.yml": ACTION, GITHUB_WORKFLOW: SELF_TEST}
+        self.assertEqual(_check("tests-run", files, ("ci",)).status, Status.PASS)
+
+    def test_a_configuration_in_auxiliary_code_applies_only_to_that_code(self) -> None:
+        """A linter configuration in a CI folder is not the product's; one in test code is the test code's."""
+        action = {"action.yml": ACTION, GITHUB_WORKFLOW: f"{SELF_TEST}      - run: actionlint\n"}
+        action[".github/actionlint.yaml"] = "self-hosted-runner:\n  labels: []\n"
+        self.assertEqual(_check("static-analysis", action, ("ci",)).message, "actionlint runs")
+        cpp = {"CMakeLists.txt": "project(a)\nadd_executable(a a.cpp)\n", "a.cpp": "int main() {}\n"}
+        tests = {
+            "tests/check.py": "x = 1\n",
+            "tests/ruff.toml": "line-length = 100\n",
+            **_workflow(("ruff check tests", None)),
+        }
+        python = _place(_check("static-analysis", {**cpp, **tests}, ("test",)), "Python")
+        self.assertEqual(python.result.message, "ruff check (tests/ruff.toml) runs")
+
+    def test_a_vendored_configuration_a_command_names_is_not_the_products(self) -> None:
+        files = {"CMakeLists.txt": "project(a)\nadd_executable(a a.cpp)\n", "a.cpp": "int main() {}\n"}
+        files["third_party/lib/.clang-tidy"] = "Checks: '*'\n"
+        files |= _workflow(("clang-tidy --config-file=third_party/lib/.clang-tidy -p build a.cpp", None))
+        self.assertEqual(_place(_check("static-analysis", files), "C++").result.message, "clang-tidy runs")
+
+
+class TestedUnitsTests(unittest.TestCase):
+    def test_a_test_unit_tests_the_unit_around_it_and_a_root_one_every_unit(self) -> None:
+        py = "[project]\nname = '{}'\nversion = '0'\n"
+        files = {
+            "pyproject.toml": py.format("r"),
+            "a.py": "x = 1\n",
+            "lib/pyproject.toml": py.format("l"),
+            "lib/a.py": "x = 1\n",
+            "lib/tests/pyproject.toml": py.format("t"),
+            "lib/tests/test_a.py": "def test_a():\n    pass\n",
+            "tests/pyproject.toml": py.format("u"),
+            "tests/test_b.py": "def test_b():\n    pass\n",
+        }
+        with temp_project(files) as root:
+            units = {unit.directory: unit.tests for unit in make_context(root).facts.of(Unit)}
+        self.assertEqual(units, {".": (), "lib": (), "lib/tests": ("lib",), "tests": ()})

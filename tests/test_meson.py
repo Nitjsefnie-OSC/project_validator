@@ -7,6 +7,7 @@ from unittest import mock
 
 from project_validator.build_systems import meson
 from project_validator.build_systems.meson import evaluation, syntax
+from project_validator.build_systems.meson.build import meson_build_types, meson_declared_languages
 from project_validator.build_systems.meson.operations import binary, equal, indexed, method, text_of, written
 from project_validator.build_systems.meson.values import (
     FALSE,
@@ -22,11 +23,11 @@ from project_validator.build_systems.meson.values import (
     single,
     truth,
 )
-from project_validator.facts import Command, Fact, Setting
+from project_validator.facts import Command, Fact, PartlyRead, Setting
 from project_validator.facts import Unknown as UnknownFact
 from project_validator.facts.build import Applies, BuildSetting, BuildTarget, BuildUse, CompilerOption
 from project_validator.facts.conditions import ALWAYS, DIMENSIONS, NEVER, both, negated, only, requiring
-from tests.support import github_job, make_context, temp_project
+from tests.support import command, github_job, make_context, temp_project
 
 ANY = Applies()
 MSVC = only("compilers", ["msvc"])
@@ -64,7 +65,7 @@ def _described(found: tuple[Fact, ...]) -> list[str]:
     ]
 
 
-GNU = "compilers=appleclang,clang,flang,gcc,intel"
+GNU = "compilers=appleclang,clang,emscripten,flang,gcc,intel"
 BRANCHES = [
     # Meson's default warning_level (1), and werror=true.
     f"-Wall None compile {GNU}",
@@ -136,6 +137,22 @@ EXPRESSIONS = (
 )
 
 
+# A target whose every argument is a variable or holds a call (which needs the frame: `dependency()` records where it
+# is), under a platform condition.
+_FROM_VARIABLES = (
+    "project('p', 'cpp')",
+    "nm = 'app'",
+    "src = ['main.cpp']",
+    "flags = ['-Wall']",
+    "if host_machine.system() == 'windows'",
+    "  executable(nm, src, ['more.cpp', dependency('a')], sources: ['extra.cpp', dependency('b')],"
+    " cpp_args: [flags, dependency('c')], link_args: ['-static', dependency('d')],"
+    " override_options: ['warning_level=3', dependency('e')],"
+    " dependencies: declare_dependency(compile_args: ['-Wextra']))",
+    "endif",
+)
+
+
 class SyntaxTests(unittest.TestCase):
     def test_statements(self) -> None:
         nodes = syntax.parse(STATEMENTS)
@@ -172,14 +189,63 @@ class SyntaxTests(unittest.TestCase):
                 syntax.parse(text)
 
 
+class TopLevelFileTests(unittest.TestCase):
+    def test_a_file_no_subdir_reaches_is_read_from_its_own_directory(self) -> None:
+        facts = _facts("executable('a', 'a.c')", **{"tools/meson.build": "executable('t', 'main.c')\n"})
+        found = [
+            (str(fact.origin), fact.name, fact.directory, fact.sources)
+            for fact in facts
+            if isinstance(fact, BuildTarget)
+        ]
+        self.assertEqual(
+            found,
+            [
+                ("meson.build:1:1 (target)", "a", ".", ("a.c",)),
+                ("tools/meson.build:1:1 (target)", "t", "tools", ("tools/main.c",)),
+            ],
+        )
+
+    def test_a_subdir_is_below_its_caller_s_directory_in_the_builds_naming_it(self) -> None:
+        found = _facts(
+            "project('x', 'c')",
+            "if get_option('fast')",
+            "  d = 'a'",
+            "else",
+            "  d = 'b'",
+            "endif",
+            "subdir(d)",
+            **{
+                "a/meson.build": "subdir('inner')\n",
+                "a/inner/meson.build": "add_project_arguments('-inner', language: 'c')\n",
+                "b/meson.build": "add_project_arguments('-b', language: 'c')\n",
+            },
+        )
+        options = {option: applies.requires for option, _, applies, _ in _options(found) if option in ("-inner", "-b")}
+        self.assertEqual(
+            options, {"-inner": frozenset({"get_option('fast')"}), "-b": frozenset({"NOT get_option('fast')"})}
+        )
+
+    def test_a_file_that_does_not_parse_hides_its_settings(self) -> None:
+        found = [
+            (str(fact.origin), fact.subject, fact.reason, fact.hides, fact.tools)
+            for fact in _facts(**{"bad/meson.build": "x = (\n"})
+            if isinstance(fact, UnknownFact)
+        ]
+        subject, reason = "the Meson file bad/meson.build", "line 2: unexpected '\\n'"
+        self.assertEqual(found, [("bad/meson.build:2", subject, reason, "settings", ("Meson",))])
+
+
 class DepthTests(unittest.TestCase):
-    def test_a_long_chain_is_unknown_not_a_crash(self) -> None:
-        for chain in ("'a'" + " + 'a'" * 3000, "'a'" + ".strip()" * 3000):
-            with self.subTest(chain=chain[:20]):
+    def test_a_long_chain_is_noted_not_a_crash(self) -> None:
+        """Parsed but too deep to evaluate: the file is read in part (#849). Raised here: mutation testing raises the
+        recursion limit, so no real depth is sure to reach it."""
+        for chain, patched in (("'a' + 'a'", "binary"), ("'a'.strip()", "method")):
+            with self.subTest(chain=chain), mock.patch.object(evaluation, patched, side_effect=RecursionError):
                 found = _facts(f"x = {chain}")
-                self.assertTrue(
-                    any(isinstance(fact, UnknownFact) and "nested too deeply" in fact.reason for fact in found)
-                )
+                notes = [(str(fact.origin), fact.reason) for fact in found if isinstance(fact, PartlyRead)]
+                self.assertEqual(notes, [("meson.build", "nested too deeply to read")])
+                subjects = [fact.subject for fact in found if isinstance(fact, PartlyRead)]
+                self.assertEqual(subjects, ["the Meson file meson.build"])
 
 
 class ValueTests(unittest.TestCase):
@@ -221,6 +287,7 @@ class ValueTests(unittest.TestCase):
 
         def run(target: object, name: str, *arguments: str) -> object:
             values = [(argument, ALWAYS) for argument in arguments]
+            # The test calls each method with values of any kind.
             [(value, _)] = method(target, call(name, *arguments), values)  # type: ignore[arg-type]
             return value
 
@@ -356,10 +423,20 @@ class EvaluationTests(unittest.TestCase):
             ("the Meson file meson.build", "line 2: expected elif or else or endif", "meson.build:2"),
         )
         with mock.patch.object(evaluation, "MOST_STATEMENTS", 2):
-            [unknown] = (fact for fact in _facts("a = 1", "b = 2", "c = 3") if isinstance(fact, UnknownFact))
+            [note] = (fact for fact in _facts("a = 1", "b = 2", "c = 3") if isinstance(fact, PartlyRead))
             # At the limit, every statement is evaluated (upstream #303).
-            self.assertEqual([fact for fact in _facts("a = 1", "b = 2") if isinstance(fact, UnknownFact)], [])
-        self.assertEqual(unknown.reason, "evaluation stopped after 2 statements")
+            self.assertEqual([fact for fact in _facts("a = 1", "b = 2") if isinstance(fact, PartlyRead)], [])
+        self.assertEqual(note.reason, "evaluation stopped after 2 statements")
+
+    def test_each_file_has_its_own_statement_limit_and_is_noted_where_it_stops(self) -> None:
+        """meson.build reaching the limit leaves meson.options its own count, and each note names its file (#849)."""
+        options = "option('a', type: 'boolean')\noption('b', type: 'boolean')\noption('c', type: 'boolean')\n"
+        others = {"sub/meson.build": "a = 1\n", "meson.options": options}
+        with mock.patch.object(evaluation, "MOST_STATEMENTS", 2):
+            found = _facts("a = 1", "b = 2", **others)
+        notes = [(str(fact.origin), fact.reason) for fact in found if isinstance(fact, PartlyRead)]
+        self.assertEqual(notes, [("meson.options", "evaluation stopped after 2 statements")])
+        self.assertEqual([fact for fact in found if isinstance(fact, UnknownFact)], [])
 
     def test_declared_languages(self) -> None:
         self.assertEqual(
@@ -368,6 +445,14 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(meson.declared_languages("x = 1"), ())
         self.assertEqual(meson.declared_languages("project('app', languages)"), ())
         self.assertEqual(meson.declared_languages("project("), ())
+
+    def test_every_language_meson_names_is_declared_and_conditioned(self) -> None:
+        """One table (#850): `objc`, `objcpp`, `cuda` and `rust` are declared, and a `rust` argument is Rust's."""
+        declared = meson_declared_languages("meson.build", "project('p', 'objc', 'objcpp', 'cuda', 'rust')")
+        self.assertEqual(declared, {"Objective-C", "Objective-C++", "CUDA", "Rust"})
+        found = _facts("project('p', 'rust')", "add_project_arguments('-Dwarnings', language: 'rust')")
+        [applies] = (applies for option, _, applies, _ in _options(found) if option == "-Dwarnings")
+        self.assertEqual(applies.languages, {"Rust"})
 
 
 RUN_TARGETS = {
@@ -387,7 +472,7 @@ def _expanded(line: str) -> list[tuple[str, ...]]:
 
 
 class ScopeTests(unittest.TestCase):
-    """Each option reaches the targets the build applies it to (docs/rules.md section 4, 2026-12-11)."""
+    """Each option reaches the targets the build applies it to (docs/reading.md, 2026-12-11)."""
 
     def test_project_target_and_declared_dependency_arguments_reach_their_targets(self) -> None:
         found = _facts(
@@ -413,6 +498,60 @@ class ScopeTests(unittest.TestCase):
         )
         targets = {fact.name: fact.sources for fact in found if isinstance(fact, BuildTarget)}
         self.assertEqual(targets, {"lib": ("lib.c",), "app": ("app.c",)})
+
+    def test_a_target_keeps_the_sources_only_some_platforms_build(self) -> None:
+        """#694: a source added under a platform condition, with the platforms that build it."""
+        found = _facts(
+            "project('p', 'cpp')",
+            "src = ['main.cpp']",
+            "if host_machine.system() == 'windows'",
+            "  src += 'win.cpp'",
+            "endif",
+            "executable('app', src)",
+            "executable('mac', 'mac.cpp', sources: host_machine.system() == 'darwin' ? ['cocoa.cpp'] : [])",
+        )
+        targets = {fact.name: fact.platform_sources for fact in found if isinstance(fact, BuildTarget)}
+        self.assertEqual(
+            targets, {"app": (("win.cpp", frozenset({"windows"})),), "mac": (("cocoa.cpp", frozenset({"macos"})),)}
+        )
+
+    def test_a_target_s_sources_may_come_from_a_variable_or_hold_a_call(self) -> None:
+        """Under the `if`, each source keeps its platforms; a target without a name builds nothing."""
+        windows = frozenset({"windows"})
+        [target] = [fact for fact in _facts(*_FROM_VARIABLES) if isinstance(fact, BuildTarget)]
+        sources = ("main.cpp", "more.cpp", "extra.cpp")
+        self.assertEqual((target.name, target.sources), ("app", sources))
+        self.assertEqual(target.platform_sources, tuple((source, windows) for source in sources))
+        unnamed = _facts("project('p', 'cpp')", "executable(sources: 'a.cpp')")
+        self.assertEqual([fact for fact in unnamed if isinstance(fact, BuildTarget)], [])
+
+    def test_a_target_each_branch_builds_keeps_the_sources_of_both(self) -> None:
+        found = _facts(
+            "project('p', 'cpp')",
+            "if host_machine.system() == 'windows'",
+            "  executable('app', 'main.cpp', 'win.cpp')",
+            "else",
+            "  executable('app', 'main.cpp', 'posix.cpp')",
+            "endif",
+        )
+        [target] = [fact for fact in found if isinstance(fact, BuildTarget)]
+        self.assertEqual((target.build_system, target.sources), ("Meson", ("main.cpp", "win.cpp", "posix.cpp")))
+        self.assertEqual([path for path, _ in target.platform_sources], ["win.cpp", "posix.cpp"])
+
+    def test_a_target_s_arguments_may_come_from_a_variable_or_hold_a_call(self) -> None:
+        """What a target sets is from its call; its declared dependency's options reach it."""
+        found = _facts(*_FROM_VARIABLES)
+        app = [fact for fact in found if isinstance(fact, CompilerOption) and fact.target == "app"]
+        self.assertEqual(
+            [(fact.origin.at, fact.option) for fact in app][:2],
+            [(("executable",), "-Wall"), (("executable",), "-static")],
+        )
+        settings = [
+            (fact.origin.at, fact.name, fact.value) for fact in found if isinstance(fact, BuildSetting) and fact.target
+        ]
+        self.assertEqual(settings, [(("executable",), "warning_level", "3")])
+        declared = [fact for fact in found if isinstance(fact, CompilerOption) and fact.target != "app"]
+        self.assertEqual([fact.reaches for fact in declared if fact.option == "-Wextra"], [frozenset({"app"})])
 
     def test_without_targets_options_reach_is_not_worked_out(self) -> None:
         found = _facts("project('p', 'c')")
@@ -534,3 +673,29 @@ class RunTargetEdgeTests(unittest.TestCase):
         with temp_project({"meson.build": build}) as root:
             [(argv, _, _)] = meson.meson_project(make_context(root)).targets["gen"]
         self.assertEqual(argv, ("tool", "--all"))
+        # An executable with no name (Meson refuses it) is no word of the command.
+        build = "project('app')\nexe = executable(sources: 'tool.c')\nrun_target('gen', command: [exe, '--all'])\n"
+        with temp_project({"meson.build": build}) as root:
+            [(argv, _, _)] = meson.meson_project(make_context(root)).targets["gen"]
+        self.assertEqual(argv, ("", "--all"))
+
+
+class BuildTypeTests(unittest.TestCase):
+    """The build type `meson setup` or `meson configure` chooses; setup defaults to debug."""
+
+    def test_the_type_chosen_or_setup_s_default(self) -> None:
+        for line, expected in (
+            ("meson setup build", {"debug"}),
+            ("meson setup", {"debug"}),
+            ("meson setup build --buildtype release", {"release"}),
+            ("meson setup build -Dbuildtype=minsize", {"release"}),
+            ("meson setup build -D buildtype=debug", {"debug"}),
+            ("meson configure build", set()),
+            ("meson configure build -Dbuildtype=debugoptimized", {"release"}),
+            ("meson setup build --buildtype plain", set()),
+            ("meson compile -C build", set()),
+            ("meson", set()),
+            ("ninja setup", set()),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(meson_build_types(command(line)), expected)

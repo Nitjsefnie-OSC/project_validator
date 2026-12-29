@@ -74,6 +74,7 @@
           "coverlet"
         ],
         "format": [
+          "EnforceCodeStyleInBuild",
           "dotnet format"
         ],
         "function-length": [
@@ -94,7 +95,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: dotnet format; analysis: Roslynator; test: dotnet test; coverage: coverlet; mutation: Stryker.NET; fuzz: SharpFuzz; security: .NET security analyzers; audit: NuGet audit of every package; function-length: lizard; copy-paste: jscpd"
+      "text": "format: EnforceCodeStyleInBuild, dotnet format; analysis: Roslynator; test: dotnet test; coverage: coverlet; mutation: Stryker.NET; fuzz: SharpFuzz; security: .NET security analyzers; audit: NuGet audit of every package; function-length: lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -107,7 +108,7 @@
           "push"
         ],
         "forks": true,
-        "jobs": 9,
+        "jobs": 7,
         "oses": [
           "linux",
           "macos",
@@ -116,39 +117,20 @@
       },
       "group": "CI",
       "subject": "the CI",
-      "text": "runs on pull_request, push; pull requests from forks run it; 9 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
+      "text": "runs on pull_request, push; pull requests from forks run it; 7 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
     },
     {
       "data": {
-        "how": "typos (or codespell)"
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": [
+          "Codecov"
+        ]
       },
-      "group": "You could also use",
-      "subject": "spelling in code and comments",
-      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
-    },
-    {
-      "data": {
-        "how": "reuse lint"
-      },
-      "group": "You could also use",
-      "subject": "licence and copyright headers",
-      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
-    },
-    {
-      "data": {
-        "how": "editorconfig-checker"
-      },
-      "group": "You could also use",
-      "subject": ".editorconfig enforcement",
-      "text": "editorconfig-checker: keeps every file to the whitespace and line-ending settings the .editorconfig declares"
-    },
-    {
-      "data": {
-        "how": "gitlint (or commitlint)"
-      },
-      "group": "You could also use",
-      "subject": "commit message lint",
-      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions; quality: Codecov"
     }
   ],
   "answers": {
@@ -232,7 +214,9 @@
           {
             "answer": "yes",
             "committed": [],
+            "inside": 0,
             "language": "C#",
+            "tracked": 23,
             "unit": "."
           }
         ]
@@ -254,6 +238,37 @@
     ],
     "compiler-warnings": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "AnalysisMode Recommended or All": [
+                    "Directory.Build.props"
+                  ],
+                  "C#'s default warnings": [
+                    "fuzz/App.Fuzz/App.Fuzz.csproj",
+                    "src/App/App.csproj",
+                    "tests/App.Tests/App.Tests.csproj"
+                  ],
+                  "Nullable enable": [
+                    "Directory.Build.props"
+                  ]
+                },
+                "missing": []
+              }
+            ],
+            "language": "C#",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "compiler-warnings",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C#",
         "units": [
@@ -266,8 +281,10 @@
                   "AnalysisMode Recommended or All": [
                     "Directory.Build.props"
                   ],
-                  "EnforceCodeStyleInBuild": [
-                    "Directory.Build.props"
+                  "C#'s default warnings": [
+                    "fuzz/App.Fuzz/App.Fuzz.csproj",
+                    "src/App/App.csproj",
+                    "tests/App.Tests/App.Tests.csproj"
                   ],
                   "Nullable enable": [
                     "Directory.Build.props"
@@ -286,6 +303,66 @@
     ],
     "copy-paste-detection": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "CCFinderX": {
+                "can": {
+                  "detected": "CCFinderX"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Duplo": {
+                "can": {
+                  "detected": "Duplo"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Simian": {
+                "can": {
+                  "detected": "Simian"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "C#",
+            "level": "detected",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C#",
         "units": [
@@ -349,16 +426,16 @@
     ],
     "coverage": [
       {
-        "auxiliary": {},
-        "language": "C#",
-        "units": [
+        "apart": [
           {
             "branch": {
               "answer": "yes",
               "gated": [
                 "coverlet"
               ],
-              "gates": {},
+              "gates": {
+                "coverlet": "coverlet.msbuild's Threshold with ThresholdType branch (the default types include it)"
+              },
               "known": [
                 "dotnet test --collect \"XPlat Code Coverage\"",
                 "dotnet-coverage collect"
@@ -377,7 +454,88 @@
               "gated": [
                 "coverlet"
               ],
+              "gates": {
+                "coverlet": "coverlet.msbuild's Threshold (/p:Threshold=80), or coverlet --threshold"
+              },
+              "known": [
+                "dotnet test --collect \"XPlat Code Coverage\"",
+                "dotnet-coverage collect"
+              ],
+              "reported": [
+                "coverlet"
+              ],
+              "rung": "gated",
+              "tools": [
+                "coverlet"
+              ]
+            },
+            "named": [
+              "only in test code"
+            ],
+            "path": {
+              "answer": "impossible",
+              "gated": [],
               "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "region": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "statement": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
+        "auxiliary": {},
+        "language": "C#",
+        "units": [
+          {
+            "branch": {
+              "answer": "yes",
+              "gated": [
+                "coverlet"
+              ],
+              "gates": {
+                "coverlet": "coverlet.msbuild's Threshold with ThresholdType branch (the default types include it)"
+              },
+              "known": [
+                "dotnet test --collect \"XPlat Code Coverage\"",
+                "dotnet-coverage collect"
+              ],
+              "reported": [
+                "coverlet"
+              ],
+              "rung": "gated",
+              "tools": [
+                "coverlet"
+              ]
+            },
+            "language": "C#",
+            "line": {
+              "answer": "yes",
+              "gated": [
+                "coverlet"
+              ],
+              "gates": {
+                "coverlet": "coverlet.msbuild's Threshold (/p:Threshold=80), or coverlet --threshold"
+              },
               "known": [
                 "dotnet test --collect \"XPlat Code Coverage\"",
                 "dotnet-coverage collect"
@@ -425,6 +583,82 @@
     ],
     "dependency-audit": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "GitLab Dependency Scanning": {
+                "can": {
+                  "runs": "GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "NuGet audit of every package": {
+                "can": {
+                  "runs": "a restore with <NuGetAuditMode>all</NuGetAuditMode>"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "dependency review": {
+                "can": {
+                  "runs": "actions/dependency-review-action"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "dotnet list package --vulnerable": {
+                "can": {
+                  "runs": "dotnet list package --vulnerable --include-transitive"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "osv-scanner": {
+                "can": {
+                  "runs": "osv-scanner"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "snyk": {
+                "can": {
+                  "runs": "snyk test"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "trivy": {
+                "can": {
+                  "runs": "trivy fs"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "C#",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "NuGet audit of every package": {
+                "levels": [
+                  "runs"
+                ],
+                "read": [
+                  "Directory.Build.props"
+                ]
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C#",
         "units": [
@@ -602,13 +836,14 @@
     ],
     "formatting": [
       {
-        "auxiliary": {},
-        "language": "C#",
-        "units": [
+        "apart": [
           {
             "advisory": {},
             "answer": "yes",
             "defined": {
+              "EnforceCodeStyleInBuild": [
+                ".editorconfig"
+              ],
               "dotnet format": [
                 ".editorconfig"
               ]
@@ -618,6 +853,78 @@
                 "can": {
                   "apply": "csharpier format .",
                   "check": "csharpier check ."
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "EnforceCodeStyleInBuild": {
+                "can": {
+                  "check": "dotnet build with <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "dotnet format": {
+                "can": {
+                  "apply": "dotnet format",
+                  "check": "dotnet format --verify-no-changes"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "C#",
+            "level": "check",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "EnforceCodeStyleInBuild": {
+                "levels": [
+                  "check"
+                ],
+                "read": [
+                  "Directory.Build.props"
+                ]
+              },
+              "dotnet format": {
+                "levels": [
+                  "check"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
+        "auxiliary": {},
+        "language": "C#",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "EnforceCodeStyleInBuild": [
+                ".editorconfig"
+              ],
+              "dotnet format": [
+                ".editorconfig"
+              ]
+            },
+            "known": {
+              "CSharpier": {
+                "can": {
+                  "apply": "csharpier format .",
+                  "check": "csharpier check ."
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "EnforceCodeStyleInBuild": {
+                "can": {
+                  "check": "dotnet build with <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>"
                 },
                 "needs_definition": false,
                 "required": false
@@ -634,6 +941,14 @@
             "language": "C#",
             "level": "check",
             "runs": {
+              "EnforceCodeStyleInBuild": {
+                "levels": [
+                  "check"
+                ],
+                "read": [
+                  "Directory.Build.props"
+                ]
+              },
               "dotnet format": {
                 "levels": [
                   "check"
@@ -650,6 +965,39 @@
     ],
     "function-limits": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "lizard": {
+                "can": {
+                  "limits": "lizard --length 30"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "C#",
+            "level": "limits",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "lizard": {
+                "levels": [
+                  "limits",
+                  "measures"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C#",
         "units": [
@@ -765,6 +1113,23 @@
     ],
     "link-check": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "C#",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C#",
         "units": [
@@ -785,6 +1150,23 @@
     ],
     "migration-safety": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "C#",
+            "level": "linted",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C#",
         "units": [
@@ -805,6 +1187,44 @@
     ],
     "mutation-testing": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "Stryker.NET": [
+                "stryker-config.json"
+              ]
+            },
+            "known": {
+              "Stryker.NET": {
+                "can": {
+                  "incremental": "dotnet stryker --since",
+                  "runs": "dotnet stryker"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "C#",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "Stryker.NET": {
+                "levels": [
+                  "incremental",
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C#",
         "units": [
@@ -907,6 +1327,23 @@
     ],
     "schema-compatibility": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "C#",
+            "level": "breaking",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C#",
         "units": [
@@ -928,6 +1365,23 @@
     "schema-declared": [],
     "schema-examples": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "C#",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C#",
         "units": [
@@ -948,6 +1402,23 @@
     ],
     "schema-validation": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "C#",
+            "level": "validates",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C#",
         "units": [
@@ -985,6 +1456,68 @@
     ],
     "security-scanning": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              ".NET security analyzers": {
+                "can": {
+                  "scans": "<AnalysisModeSecurity>Recommended</AnalysisModeSecurity> (or Security Code Scan)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "CodeQL": {
+                "can": {
+                  "scans": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "DevSkim": {
+                "can": {
+                  "scans": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "GitLab SAST": {
+                "can": {
+                  "scans": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "semgrep": {
+                "can": {
+                  "scans": "semgrep ci"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "C#",
+            "level": "scans",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              ".NET security analyzers": {
+                "levels": [
+                  "scans"
+                ],
+                "read": [
+                  "Directory.Build.props"
+                ]
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C#",
         "units": [
@@ -1050,6 +1583,65 @@
     ],
     "static-analysis": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "Roslynator": [
+                "Directory.Build.props"
+              ]
+            },
+            "known": {
+              "Meziantou.Analyzer": {
+                "can": {
+                  "checks": "Meziantou.Analyzer"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Roslynator": {
+                "can": {
+                  "checks": "Roslynator"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "SonarAnalyzer": {
+                "can": {
+                  "checks": "SonarAnalyzer"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "StyleCop.Analyzers": {
+                "can": {
+                  "checks": "StyleCop.Analyzers"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "C#",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "Roslynator": {
+                "levels": [
+                  "checks"
+                ],
+                "read": [
+                  "Directory.Build.props"
+                ]
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C#",
         "units": [
@@ -1112,6 +1704,42 @@
     ],
     "tests": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "dotnet test": [
+                "tests/App.Tests/CalculatorTests.cs"
+              ]
+            },
+            "known": {
+              "dotnet test": {
+                "can": {
+                  "runs": "dotnet test"
+                },
+                "needs_definition": true,
+                "required": false
+              }
+            },
+            "language": "C#",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "dotnet test": {
+                "levels": [
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C#",
         "units": [
@@ -1158,6 +1786,23 @@
     ],
     "type-checking": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "C#",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C#",
         "units": [
@@ -1196,6 +1841,29 @@
     ],
     "warnings-as-errors": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "TreatWarningsAsErrors": [
+                    "Directory.Build.props"
+                  ]
+                },
+                "missing": []
+              }
+            ],
+            "language": "C#",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "warnings-as-errors",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "C#",
         "units": [
@@ -1246,19 +1914,16 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "JSON",
             "parsed": [
-              "src/App/packages.lock.json",
-              "stryker-config.json"
-            ],
-            "problems": [],
-            "test_data": [
               "fuzz/App.Fuzz/packages.lock.json",
+              "src/App/packages.lock.json",
+              "stryker-config.json",
               "tests/App.Tests/packages.lock.json"
             ],
+            "problems": [],
+            "test_data": [],
             "test_problems": [],
             "unit": ".",
             "unread": {}
@@ -1271,9 +1936,7 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -1293,6 +1956,152 @@
       }
     ]
   },
+  "notes": [
+    {
+      "check": "ci-build-types",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C#",
+      "unit": null
+    },
+    {
+      "check": "compile-commands",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C#",
+      "unit": null
+    },
+    {
+      "check": "compiler-extensions",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C#",
+      "unit": null
+    },
+    {
+      "check": "file-soundness",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "the project holds no binary or asset files (images, PDFs, fonts, media, archives)",
+      "unit": null
+    },
+    {
+      "check": "hardening",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C#",
+      "unit": null
+    },
+    {
+      "check": "link-check",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C#",
+      "unit": null
+    },
+    {
+      "check": "migration-safety",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C#",
+      "unit": null
+    },
+    {
+      "check": "out-of-source-build",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C#",
+      "unit": null
+    },
+    {
+      "check": "sanitizers",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C#",
+      "unit": null
+    },
+    {
+      "check": "schema-compatibility",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C#",
+      "unit": null
+    },
+    {
+      "check": "schema-declared",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C#",
+      "unit": null
+    },
+    {
+      "check": "schema-examples",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C#",
+      "unit": null
+    },
+    {
+      "check": "top-level-guard",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C#",
+      "unit": null
+    },
+    {
+      "check": "type-checking",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to C#",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (spelling in code and comments): typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (licence and copyright headers): reuse lint: every file says its licence and copyright, so reusing a file keeps its terms",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (.editorconfig enforcement): editorconfig-checker: keeps every file to the whitespace and line-ending settings the .editorconfig declares",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (commit message lint): gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on",
+      "unit": null
+    }
+  ],
   "results": {
     "action-pinning": {
       "details": [],
@@ -1326,7 +2135,7 @@
     },
     "code-formatting": {
       "details": [],
-      "message": ".editorconfig is defined and CI runs dotnet format",
+      "message": ".editorconfig is defined and CI runs dotnet format, EnforceCodeStyleInBuild",
       "status": "PASS"
     },
     "committed-artifacts": {
@@ -1346,7 +2155,7 @@
     },
     "compiler-warnings": {
       "details": [],
-      "message": "strict .NET analyzer settings are enabled: AnalysisMode Recommended or All, EnforceCodeStyleInBuild, Nullable enable",
+      "message": "strict C# warning settings are enabled: C#'s default warnings, AnalysisMode Recommended or All, Nullable enable",
       "status": "PASS"
     },
     "copy-paste-detection": {
@@ -1361,7 +2170,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "Data: JSON: 2 JSON files parse, and CI checks them with check-jsonschema; YAML: 6 YAML files parse, and CI checks them with check-jsonschema; File formats: 1 INI file parses",
+      "message": "Data: JSON: 4 JSON files parse, and CI reads them with Stryker.NET, dotnet; YAML: 6 YAML files parse, and CI reads them with GitHub Actions, check-jsonschema; File formats: 1 INI file parses",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -1376,8 +2185,7 @@
     },
     "dependency-updates": {
       "details": [
-        "packages: .github/dependabot.yml",
-        "GitHub Actions: .github/dependabot.yml"
+        "GitHub Actions and packages: .github/dependabot.yml"
       ],
       "message": "packages: the dependencies are updated by Dependabot (nuget); GitHub Actions: the references are updated by Dependabot (github-actions)",
       "status": "PASS"
@@ -1497,11 +2305,6 @@
     "static-analysis": {
       "details": [],
       "message": "Roslynator (Directory.Build.props) runs",
-      "status": "PASS"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
       "status": "PASS"
     },
     "tests-run": {

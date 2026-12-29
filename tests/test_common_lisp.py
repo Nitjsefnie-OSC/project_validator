@@ -80,6 +80,7 @@ class CommonLispTests(unittest.TestCase):
         ungated = Result.failed(
             "branch coverage is reported with sb-cover, but no threshold fails CI when it falls",
             "fail CI when branch coverage falls below a threshold (a Codecov status target)",
+            cause="report-only",
         )
         on_the_line = ci("sbcl --eval '(require :sb-cover)' --eval '(asdf:test-system :shop)'")
         self.assertEqual(self._run(coverage, on_the_line), ungated)
@@ -122,7 +123,7 @@ class CommonLispTests(unittest.TestCase):
         self.assertIn("2 Lisp implementations (ccl-bin, sbcl-bin)", result.message)
         for line, implementation in (
             ("ros install ecl && ros run --eval '(asdf:test-system :shop)'", "ecl"),
-            ("ros use ccl-bin/1.12.2", "ccl-bin/1.12.2"),
+            (f"ros use ccl-bin/1.12.2 && {TEST_SYSTEM}", "ccl-bin/1.12.2"),
             ("docker run clfoundation/sbcl:2.3.0 sbcl --eval '(asdf:test-system :shop)'", "sbcl:2.3.0"),
             (TEST_SYSTEM, "default"),
         ):

@@ -15,15 +15,18 @@ from pathlib import Path, PurePosixPath
 
 from project_validator import __version__
 from project_validator.about import Detail, about
+from project_validator.about.discovery import discovery
 from project_validator.core import Check, Context, ExtractionError, Observer, Progress
 from project_validator.ecosystems import formats
 from project_validator.facts import Facts
-from project_validator.facts.auxiliary import NamedCode, selectors
-from project_validator.facts.roles import AUXILIARY
+from project_validator.facts.auxiliary import NamedCode, Selectors, selectors
+from project_validator.facts.roles import AUXILIARY, AUXILIARY_UNITS
 from project_validator.facts.structure import SourceFile
+from project_validator.named import FILE_NAME
+from project_validator.notes import Note, notes_of
 from project_validator.project_map import ProjectStructure
 from project_validator.runner import Report, run_checks
-from project_validator.score import Score, score, sizes, unit_sizes
+from project_validator.score import Score, score, sizes, turned_down, unit_sizes
 from project_validator.strength import causes, strengths, turned_off
 
 # How many directories a role summary names.
@@ -44,18 +47,30 @@ class Stage:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class RoleSummary:
-    """The project's sources in one role: top directories, file count, languages, whether `--auxiliary` names it."""
+    """The project's sources in one role: top directories, file count, languages, whether it is all auxiliary, and
+    what makes it or a part of it so (`named`: tests are; the repository file or `--auxiliary` names it). `part`: the
+    names of a named part; `unnamed`: the top directories no name reaches; `kept`: named code the failsafe keeps
+    product."""
 
     role: str
     directories: tuple[str, ...]
     files: int
     languages: tuple[str, ...]
     auxiliary: bool = False
+    named: str = ""
+    part: tuple[str, ...] = ()
+    unnamed: tuple[str, ...] | None = None  # None: all of `directories`
+    kept: bool = False
 
     @property
     def suggestion(self) -> str | None:
-        """The option that would judge this code as auxiliary, when it could be and is not yet."""
-        return f"--auxiliary {self.role}" if self.role in AUXILIARY and not self.auxiliary else None
+        """The repository file's entry that would judge this code as auxiliary, when it could be and is not yet
+        (docs/rules.md section 3)."""
+        unnamed = self.directories if self.unnamed is None else self.unnamed
+        if self.role not in AUXILIARY or self.auxiliary or not unnamed:
+            return None
+        named = ", ".join(f'"{directory}"' for directory in unnamed)
+        return f"naming {named} under [auxiliary] in {FILE_NAME}"
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -64,6 +79,9 @@ class RoleSummary:
             "files": self.files,
             "languages": list(self.languages),
             "auxiliary": self.auxiliary,
+            "named": self.named,
+            "part": list(self.part),
+            "kept": self.kept,
             "suggestion": self.suggestion,
         }
 
@@ -109,6 +127,11 @@ class Analysis:
         return self.project.name
 
     @property
+    def notes(self) -> tuple[Note, ...]:
+        """What changes no status and no score (#686): the checks' notes, then what the project could also use."""
+        return notes_of(self.reports, discovery(self.facts) if self.error is None else ())
+
+    @property
     def display_name(self) -> str:
         """The project's title: its repository name (`DaveGamble/cJSON`) when known, else its directory name."""
         return self.git.repository or self.name
@@ -136,25 +159,54 @@ def _top(path: str) -> str:
     return parts[0] if len(parts) > 1 else "."
 
 
-def roles(facts: Facts, named: Iterable[str] = ()) -> tuple[RoleSummary, ...]:
-    """The project's code (not data files) by role, product first; `named` are the roles `--auxiliary` names."""
+def roles(facts: Facts, chosen: Selectors, listed: Iterable[str] = ()) -> tuple[RoleSummary, ...]:
+    """The project's code (not data files) by role, product first; a role is auxiliary when every file of it is, by
+    the names `chosen` resolves, among them the repository file's `listed` paths (#714)."""
     by_role: dict[str, list[SourceFile]] = {}
     known = formats()
     for source in facts.of(SourceFile):
         if (source.language is not None and source.language not in known) or source.vendored:
             by_role.setdefault(source.role, []).append(source)
-    named = set(named)
-    order = sorted(by_role, key=lambda role: (role != "product", role == "vendored", role))
-    return tuple(
-        RoleSummary(
-            role=role,
-            directories=tuple(dict.fromkeys(_top(source.path) for source in by_role[role]))[:ROLE_DIRECTORIES],
-            files=len(by_role[role]),
-            languages=tuple(sorted({source.language for source in by_role[role] if source.language})),
-            auxiliary=role in named,
-        )
-        for role in order
+    # Product first, then by name, which puts vendored last (tests/test_analysis.py pins the order).
+    order = sorted(by_role, key=lambda role: (role != "product", role))
+    return tuple(_summary(role, by_role[role], chosen, frozenset(listed)) for role in order)
+
+
+def _summary(role: str, sources: list[SourceFile], chosen: Selectors, listed: frozenset[str]) -> RoleSummary:
+    """One role's summary; tests are auxiliary, other code by the names matching each file (#714)."""
+    found = RoleSummary(
+        role=role,
+        directories=tuple(dict.fromkeys(_top(source.path) for source in sources))[:ROLE_DIRECTORIES],
+        files=len(sources),
+        languages=tuple(sorted({source.language for source in sources if source.language})),
     )
+    if role in AUXILIARY_UNITS:
+        return replace(found, auxiliary=True, named="tests are, automatically")
+    given, product, unnamed = _parts(sources, chosen)
+    return replace(
+        found,
+        auxiliary=bool(given) and not product,
+        named=_why(given, listed) if given else "",
+        part=tuple(sorted(given)) if product else (),
+        unnamed=tuple(dict.fromkeys(_top(source.path) for source in unnamed))[:ROLE_DIRECTORIES],
+        kept=len(unnamed) < len(product),
+    )
+
+
+def _parts(sources: list[SourceFile], chosen: Selectors) -> tuple[set[str], list[SourceFile], list[SourceFile]]:
+    """The names making some of `sources` auxiliary, the product's sources, and those of them no name reaches (the
+    rest are named, but the failsafe keeps them product: `matching` gives no name where `named` does)."""
+    names = {source.path: chosen.matching(source.path, source.language) for source in sources}
+    product = [source for source in sources if not names[source.path]]
+    unnamed = [source for source in product if not chosen.named(source.path, source.language)]
+    return {name for name in names.values() if name}, product, unnamed
+
+
+def _why(names: set[str], listed: frozenset[str]) -> str:
+    """What names code auxiliary: the repository file, `--primary` (code outside it) or `--auxiliary`."""
+    if names <= listed:
+        return f"{FILE_NAME} names it"
+    return next((name for name in sorted(names) if name.startswith("outside ")), "--auxiliary names it")
 
 
 def _git(directory: Path, *arguments: str) -> str | None:
@@ -257,6 +309,8 @@ def _finished(
     """The analysis of a run, scored unless `scored` is false."""
     error = context.extraction_error
     facts = Facts(()) if error is not None else context.facts
+    if error is None:
+        reports = turned_down(reports, strengths(facts))
     return Analysis(
         project=context.project.root,
         validator=__version__,
@@ -266,12 +320,13 @@ def _finished(
         reports=reports,
         score=_score(reports, facts) if scored and error is None else None,
         stages=stages,
-        roles=roles(facts, selectors(facts).roles if error is None else ()),
+        # No facts after an extraction error: no roles.
+        roles=roles(facts, selectors(facts), context.project.named.auxiliary),
         seconds=time.perf_counter() - started,
         git=git_of(context.project.root),
         error=error,
         ignored=context.project.ignored(),
-        about=about(facts) if error is None else (),
+        about=about(context) if error is None else (),
     )
 
 

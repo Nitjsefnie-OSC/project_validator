@@ -162,7 +162,8 @@ class DartTests(unittest.TestCase):
                 files = {"analysis_options.yaml": f"include: {include}\n", **ci("flutter analyze")}
                 self.assertEqual(self._run(compiler_warnings, files).status, Status.PASS)
         self.assertEqual(self._run(compiler_warnings, ci("dart analyze")).status, Status.WARN)
-        self.assertEqual(self._run(compiler_warnings, {**RECOMMENDED, **ci("dart test")}).status, Status.WARN)
+        # A lint set without dart analyze, the core (#868).
+        self.assertEqual(self._run(compiler_warnings, {**RECOMMENDED, **ci("dart test")}).status, Status.FAIL)
         core = {"analysis_options.yaml": "include: package:lints/core.yaml\n", **ci("dart analyze")}
         self.assertEqual(self._run(compiler_warnings, core).status, Status.WARN)
 
@@ -202,7 +203,7 @@ class DartTests(unittest.TestCase):
         )
         self.assertEqual(self._run(dependency_management, PACKAGE).status, Status.PASS)
         broken = {"pubspec.yaml": "dependencies: [\n"}
-        self.assertEqual(self._run(dependency_management, broken).status, Status.ERROR)
+        self.assertEqual(self._run(dependency_management, broken).status, Status.UNKNOWN)
 
     def test_dart_tool_must_be_ignored(self) -> None:
         self.assertEqual(self._run(vcs_ignore, {".gitignore": ".dart_tool/\n"}).status, Status.PASS)

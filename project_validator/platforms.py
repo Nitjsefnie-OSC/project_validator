@@ -23,18 +23,21 @@ OPERATING_SYSTEMS = (
 COMPILERS = (
     # Not a cross compiler (`arm-linux-gnueabihf-gcc`) nor `gcc-multilib`, which clang jobs install.
     # MSYS2's MINGW64, MINGW32 and UCRT64 environments use gcc (CLANG64 uses clang).
-    pattern("gcc", r"(?<![\w-])gcc\b(?!-multilib)|(?<![\w-])g\+\+(?!-multilib)|\bmingw|\bucrt64\b|\bgfortran\b"),
-    # setup-cpp calls clang `llvm` (`compiler: llvm-19.1.1`). Emscripten's emcc is clang.
-    pattern(
-        "clang",
-        r"\bclang(?![-_]?(tidy|format|d|-apply-replacements)(?:\b|_))|\bllvm-\d|\bcompiler\W+llvm\b"
-        r"|\bemsdk\b|\bemcmake\b|\bemcc\b|(?<![\w-])em\+\+",
-    ),
+    pattern("gcc", r"(?<![\w-])gcc\b(?!-multilib)|(?<![\w-])g\+\+(?!-multilib)|\bmingw|\bucrt64\b"),
+    # setup-cpp calls clang `llvm` (`compiler: llvm-19.1.1`).
+    pattern("clang", r"\bclang(?![-_]?(tidy|format|d|-apply-replacements)(?:\b|_))|\bllvm-\d|\bcompiler\W+llvm\b"),
+    # Emscripten's emcc is a clang for WebAssembly: its own compiler and platform (#725).
+    pattern("emscripten", r"\bemsdk\b|\bemcmake\b|\bemmake\b|\bemcc\b|(?<![\w-])em\+\+"),
     pattern("appleclang", r"\bapple-?clang\b"),
     # MSVC's compiler is `cl` when a build names it (`-DCMAKE_C_COMPILER=cl`, `CC=cl`).
     pattern("msvc", r"\bmsvc|visual studio|\bvs20\d\d\b|\bcl\.exe\b|\bvcvars|(?:_COMPILER|\bCC|\bCXX)(?::\w+)?=cl\b"),
     # fortran-lang/setup-fortran names Intel's compilers `intel` and `intel-classic`.
-    pattern("intel", r"\bicp?x\b|\bicp?c\b|\bifx\b|\bifort\b|intel-oneapi|\bcompiler\W+intel\b"),
+    pattern("intel", r"\bicp?x\b|\bicp?c\b|intel-oneapi|\bcompiler\W+intel\b"),
+)
+# The compilers of Fortran alone, by family: a job naming one compiles no C or C++ with it (upstream #777).
+FORTRAN_COMPILERS = (
+    pattern("gcc", r"\bgfortran\b"),
+    pattern("intel", r"\bifx\b|\bifort\b"),
     pattern("flang", r"\b(?:llvm-)?flang(?:-new)?\b"),
 )
 
@@ -68,6 +71,11 @@ def detect_operating_systems(text: str) -> list[str]:
 
 def detect_compilers(text: str) -> list[str]:
     return matching_names((text,), COMPILERS)
+
+
+def detect_fortran_compilers(text: str) -> list[str]:
+    """The Fortran compilers `text` names (see `FORTRAN_COMPILERS`)."""
+    return matching_names((text,), FORTRAN_COMPILERS)
 
 
 DEFAULT_VERSION = "default"

@@ -17,7 +17,7 @@ from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import program
 from project_validator.facts.audit import audited, auditor
 from project_validator.facts.axes import ToolchainAxis, toolchain_versions
-from project_validator.facts.coverage import Granularity, coverage_tool, reported
+from project_validator.facts.coverage import Granularity, coverage_tool, gated_settings, reported
 from project_validator.facts.expansion import CommandExpander, Expansion, Script, joined
 from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
 from project_validator.facts.jobs import Job
@@ -36,7 +36,7 @@ from project_validator.facts.settings import SettingsReader, file_reader, matche
 from project_validator.facts.shell import command_line
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
 from project_validator.facts.tools import Condition, Run, any_of, defined_by, either, when
-from project_validator.text import Pattern
+from project_validator.text import line_pattern
 from project_validator.tools.audits import multi_ecosystem_audits
 from project_validator.tools.limits import function_length_limiters
 from project_validator.tools.scanners import multi_language_scanners
@@ -236,6 +236,50 @@ SCALA_CLI_TEST = test_runner(
     tests=tests_of(SCALA_TEST_FILES.name),
 )
 
+# sbt-scoverage's minimums (#920): its report fails below one only with `coverageFailOnMinimum := true`. The legacy
+# `coverageMinimum` is on statements.
+_SCOVERAGE_MINIMUMS = {
+    f"coverageMinimum{counter}{scope}": Granularity.BRANCH if counter == "Branch" else Granularity.STATEMENT
+    for counter in ("Stmt", "Branch")
+    for scope in ("Total", "PerPackage", "PerFile")
+} | {"coverageMinimum": Granularity.STATEMENT}
+_FAIL_ON_MINIMUM = "coverageFailOnMinimum"
+SCOVERAGE_SETTINGS = SettingsReader(
+    name="scoverage",
+    files=SBT_FILES,
+    read=lambda path, text: matched_settings(
+        "scoverage",
+        path,
+        _options_code(path, text),
+        {
+            key: (re.compile(rf"\b{key}\s*:=\s*(\S.*?)\s*,?\s*(?://.*)?$", re.MULTILINE), None)
+            for key in _SCOVERAGE_MINIMUMS
+        }
+        | {_FAIL_ON_MINIMUM: (re.compile(rf"\b{_FAIL_ON_MINIMUM}\s*:=\s*true\b"), True)},
+    ),
+)
+
+
+_MILL_SCOVERAGE = mill("xmlReport", "htmlReport", "consoleReport", "xmlCoberturaReport", within="scoverage")
+_SBT_SCOVERAGE = sbt("coverageReport", "coverageAggregate")
+
+
+def _scoverage_report(command: Command, facts: Facts) -> Run | None:
+    """sbt's report gates what the build's minimums do, if it fails on them; Mill's measures only."""
+    if _MILL_SCOVERAGE(command):
+        return reported(Granularity.STATEMENT, Granularity.BRANCH)
+    if not _SBT_SCOVERAGE(command):
+        return None
+    minimums = tuple(setting for setting in facts.settings("scoverage") if setting.key in _SCOVERAGE_MINIMUMS)
+    fails = facts.setting("scoverage", _FAIL_ON_MINIMUM)
+    gated, ungated, unread = gated_settings((_SCOVERAGE_MINIMUMS[minimum.key], minimum) for minimum in minimums)
+    if fails is None and minimums:  # each minimum is in place, but fails nothing
+        gated, ungated, unread = (), ", ".join(f"{minimum.key}: {minimum.value}" for minimum in minimums), ""
+        ungated += f" without {_FAIL_ON_MINIMUM} := true"
+    read = (*minimums, *filter(None, [fails]))
+    return reported(Granularity.STATEMENT, Granularity.BRANCH, gated=gated, read=read, ungated=ungated, unread=unread)
+
+
 # scoverage instruments statements and branches; JaCoCo (sbt-jacoco) counts lines and branches.
 SCOVERAGE = coverage_tool(
     name="scoverage",
@@ -244,13 +288,12 @@ SCOVERAGE = coverage_tool(
         Granularity.STATEMENT: "sbt coverage test coverageReport (or mill __.scoverage.xmlReport)",
         Granularity.BRANCH: "sbt coverage test coverageReport (or mill __.scoverage.xmlReport)",
     },
-    measures=when(
-        any_of(
-            sbt("coverageReport", "coverageAggregate"),
-            mill("xmlReport", "htmlReport", "consoleReport", "xmlCoberturaReport", within="scoverage"),
-        ),
-        lambda: reported(Granularity.STATEMENT, Granularity.BRANCH),
-    ),
+    measures=_scoverage_report,
+    reads=("scoverage",),
+    gates={
+        Granularity.STATEMENT: "coverageMinimumStmtTotal with coverageFailOnMinimum := true",
+        Granularity.BRANCH: "coverageMinimumBranchTotal with coverageFailOnMinimum := true",
+    },
 )
 SBT_JACOCO = coverage_tool(
     name="sbt-jacoco",
@@ -312,23 +355,21 @@ SCALAFMT = format_tool(
 # --- Warnings -----------------------------------------------------------------------------------------------------
 
 
-def _setting(name: str, regex: str) -> Pattern:
-    return Pattern(name, re.compile(regex, re.MULTILINE))
-
-
 # sbt-tpolecat sets the whole strict set (and fatal warnings in CI mode). sbt-typelevel bundles it, and
 # sbt-http4s-org bundles sbt-typelevel.
 _TPOLECAT = (
     r"\bsbt-tpolecat\b|\bsbt-typelevel\b|\bsbt-http4s-org\b"
     r"|\btpolecat(?:ScalacOptions|DefaultOptionsMode|OptionsMode)\b"
 )
-DEPRECATION = _setting("-deprecation", rf"-deprecation\b|{_TPOLECAT}")
-FEATURE = _setting("-feature", rf"-feature\b|{_TPOLECAT}")
-LINT = _setting("-Xlint or -Wunused", rf"-Xlint\b|-Wunused\b|-Ywarn-unused\b|-Wall\b|{_TPOLECAT}")
-SCALA_LINTS = (DEPRECATION, FEATURE, LINT)
+DEPRECATION = line_pattern("-deprecation", rf"-deprecation\b|{_TPOLECAT}")
+FEATURE = line_pattern("-feature", rf"-feature\b|{_TPOLECAT}")
+UNCHECKED = line_pattern("-unchecked", rf"-unchecked\b|{_TPOLECAT}")
+LINT = line_pattern("-Xlint or -Wunused", rf"-Xlint\b|-Wunused\b|-Ywarn-unused\b|-Wall\b|{_TPOLECAT}")
+# The core (-deprecation, -feature, -unchecked; policy/warning_cores.toml), then the rest (#871).
+SCALA_LINTS = (DEPRECATION, FEATURE, UNCHECKED, LINT)
 
-FATAL_WARNINGS = _setting("-Werror", r"-Werror\b|-Xfatal-warnings\b")
-TPOLECAT_CI_MODE = _setting("sbt-tpolecat's CI mode", r"\bSBT_TPOLECAT_CI\b|\bCiMode\b|\btpolecatCiMode\b")
+FATAL_WARNINGS = line_pattern("-Werror", r"-Werror\b|-Xfatal-warnings\b")
+TPOLECAT_CI_MODE = line_pattern("sbt-tpolecat's CI mode", r"\bSBT_TPOLECAT_CI\b|\bCiMode\b|\btpolecatCiMode\b")
 _SCALA_WARNINGS_AS_ERRORS = (required(FATAL_WARNINGS), required(TPOLECAT_CI_MODE))
 
 # scalac options are set in the sbt build (plugins in `project/plugins.sbt`), the Mill build, or scala-cli's
@@ -338,11 +379,12 @@ _PLUGIN = re.compile(r"^\s*addSbtPlugin\b.*$", re.MULTILINE)
 
 
 def _options_code(path: str, text: str) -> str:
-    """Build code setting the product's scalac options, without text blocks; for the meta-build (`project/*.sbt`),
-    only the plugins it adds."""
+    """Build code setting the product's settings (scalac options, scoverage's minimums), without text blocks; for the
+    meta-build (`project/*.sbt`), only the plugins it adds."""
     file = PurePosixPath(path)
     if file.suffix == ".sbt" and file.parent.name == "project":
-        return "\n".join(_PLUGIN.findall(text))
+        # Only the separator: every pattern searched in these lines matches within one line.
+        return "\n".join(_PLUGIN.findall(text))  # pragma: no mutate
     return _TEXT_BLOCK.sub("", text)
 
 
@@ -390,8 +432,8 @@ WARNINGS = Practice(
     reads=(SCALA_COMPILER_OPTIONS.name,),
     words=Wording(
         kind="scalac warning options",
-        hint="add -deprecation, -feature and -Xlint (Scala 2) or -Wunused:all (Scala 3) to scalacOptions, or use "
-        "sbt-tpolecat, which sets them all",
+        hint="add -deprecation, -feature, -unchecked and -Xlint (Scala 2) or -Wunused:all (Scala 3) to scalacOptions, "
+        "or use sbt-tpolecat, which sets them all",
         searched="the build or CI configuration",
     ),
 )

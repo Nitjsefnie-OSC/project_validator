@@ -3,18 +3,19 @@
 from __future__ import annotations
 
 import posixpath
-import re
+from collections.abc import Callable
+from itertools import takewhile
 from pathlib import Path
 
 from project_validator.build_configurations import build_type_kinds
 from project_validator.build_systems.cmake.conditions import LANGUAGE_NAMES
 from project_validator.build_systems.cmake.syntax import CMakeSyntaxError, Invocation, Kind, invocations
+from project_validator.build_systems.make import make_goals
 from project_validator.build_systems.model import C_AND_CXX, BuildSystem
-from project_validator.facts import Command, resolved
+from project_validator.facts import Command, Facts, resolved
 from project_validator.facts.arguments import has_option, option_values, positional, program
 from project_validator.facts.dependencies import Lock, PackageManager
-
-_BUILD_TYPE_DEFINITION = re.compile(r"^(?:-D\s*)?CMAKE_BUILD_TYPE(?::\w+)?=(.*)$")
+from project_validator.facts.tools import build_trees
 
 
 def cmake_build_types(command: Command) -> frozenset[str]:
@@ -26,11 +27,10 @@ def cmake_build_types(command: Command) -> frozenset[str]:
         return build_type_kinds(*option_values(argv, "-C", "--build-config"))
     if name != "cmake":
         return frozenset()
-    defined = [match[1] for word in argv if (match := _BUILD_TYPE_DEFINITION.match(word))]
-    configuring = not {"--build", "--install", "-E", "-P"} & set(argv)
-    if configuring and not defined and "CMAKE_BUILD_TYPE" in command.env:
-        defined = [command.env["CMAKE_BUILD_TYPE"]]
-    return build_type_kinds(*defined, *option_values(argv, "--config"))
+    defined = definitions(argv).get("CMAKE_BUILD_TYPE")
+    if defined is None and cmake_configures(argv):
+        defined = command.env.get("CMAKE_BUILD_TYPE")
+    return build_type_kinds(*([] if defined is None else [defined]), *option_values(argv, "--config"))
 
 
 def definitions(argv: tuple[str, ...]) -> dict[str, str]:
@@ -60,10 +60,29 @@ def cmake_compiler_evidence(argv: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(shown)
 
 
+def built_targets(argv: tuple[str, ...]) -> list[str]:
+    """The targets `cmake --build` builds: those after `--target` (or `-t`), else every `ALL` target."""
+    targets = [
+        name
+        for at, word in enumerate(argv)
+        if word in ("--target", "-t")
+        for name in takewhile(lambda name: not name.startswith("-"), argv[at + 1 :])
+    ]
+    return targets or ["all"]
+
+
 def cmake_configures(argv: tuple[str, ...]) -> bool:
     """Whether a cmake command configures a build tree, and so reads the CMake files."""
     excluded = ("--build", "--install", "-E", "-P", "--open", "--help", "--version")
     return program(argv) == "cmake" and not has_option(argv, *excluded)
+
+
+def unread_preset(argv: tuple[str, ...]) -> str | None:
+    """The configure preset a cmake configure may take its build type from, when it gives none itself: presets are
+    not read, so its build type is not known (docs/rules.md, G2, #767)."""
+    if not cmake_configures(argv) or "CMAKE_BUILD_TYPE" in definitions(argv):
+        return None
+    return next(iter(option_values(argv, "--preset")), None)
 
 
 # The options of a cmake configure whose value may be the next word.
@@ -79,6 +98,33 @@ def configured_directories(command: Command) -> frozenset[str]:
     words, _options = positional(argv, _WITH_VALUE)
     sources = option_values(argv, "-S") or words or ["."]
     return frozenset(posixpath.normpath(posixpath.join(command.directory or ".", source)) for source in sources)
+
+
+def _build_trees(facts: Facts) -> frozenset[tuple[str | None, str]]:
+    """The (job, build tree) of each cmake configure (see `build_trees`)."""
+    configures = (command for command in facts.of(Command) if cmake_configures(resolved(command)))
+    return frozenset((command.job, tree) for command in configures for tree in build_trees(command))
+
+
+def target_run(command: Command) -> tuple[str, frozenset[str]] | None:
+    """Where `make` or `ninja` builds and the targets it names (`make -C build test`, `ninja test`); None for other
+    commands."""
+    if (made := make_goals(command)) is not None:
+        return made[0], frozenset(made[1])
+    argv = resolved(command)
+    if program(argv) != "ninja":
+        return None
+    words, options = positional(argv, _NINJA_OPTIONS)
+    return posixpath.normpath(posixpath.join(command.directory or ".", options.get("-C", "."))), frozenset(words)
+
+
+def in_cmake_build_tree(command: Command, facts: Facts, directory: str) -> bool:
+    """Whether `directory` is a build tree that `command`'s job configures with CMake (upstream #798)."""
+    return (command.job, directory) in facts.once(_build_trees)
+
+
+# ninja's options taking a value.
+_NINJA_OPTIONS = frozenset({"-C", "-f", "-j", "-k", "-l", "-d", "-t", "-w"})
 
 
 def is_cmake_build_tree(directory: Path) -> bool:
@@ -137,12 +183,20 @@ def cmake_declared_languages(path: str, text: str) -> frozenset[str]:
     return frozenset(languages)
 
 
+def _preset_build_types(command: Command, read: Callable[[str], str | None]) -> frozenset[str]:
+    """A `cmake --preset` configure's build type, from the presets files (`presets.preset_build_types`)."""
+    from project_validator.build_systems.cmake.presets import preset_build_types  # presets reads configures
+
+    return preset_build_types(command, read)
+
+
 CMAKE = BuildSystem(
     name="CMake",
     files=("CMakeLists.txt",),
     declared_languages=cmake_declared_languages,
     is_build_tree=is_cmake_build_tree,
     build_types=cmake_build_types,
+    configured_build_types=_preset_build_types,
     compiler_evidence=cmake_compiler_evidence,
 )
 

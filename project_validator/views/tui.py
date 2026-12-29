@@ -23,6 +23,7 @@ from project_validator.score import floor_percent
 from project_validator.views.common import (
     ABOUT_NOTE,
     ABOUT_TITLE,
+    NOTES_TITLE,
     STATUS_ORDER,
     SYMBOLS,
     LanguageResult,
@@ -178,6 +179,13 @@ def losses_page(analysis: Analysis) -> str:
     return "\n".join(lines)
 
 
+def notes_page(analysis: Analysis) -> str:
+    """What changes no status and no score, as the other views end with it (#686)."""
+    if not analysis.notes:
+        return f"No {NOTES_TITLE.lower()}."
+    return "\n".join([f"[bold]{NOTES_TITLE}[/]", "", *(f"- {markup(note.describe())}" for note in analysis.notes)])
+
+
 def next_steps(analysis: Analysis) -> str:
     if analysis.score is None or not analysis.score.next_steps:
         return "Every quality gate that applies is in place."
@@ -297,7 +305,7 @@ def language_page(analysis: Analysis, language: str) -> str:
     view = next((found for found in language_views(analysis) if found.language == language), None)
     if view is None:
         return f"No {markup(language)} files were found."
-    verdict = status_markup(worst(result.status for result in view.results)) if view.results else ""
+    verdict = status_markup(view.verdict) if view.verdict else ""
     lines = [f"[bold]{markup(view.language)}[/] {verdict}  [dim]{markup(view.files)}[/]", ""]
     lines += [f"  {markup(folder(place.directory))} [dim]{markup(place_count(place))}[/]" for place in view.places]
     if not view.results:
@@ -318,7 +326,7 @@ def unit_page(analysis: Analysis, unit: str) -> str:
     view = next((found for found in unit_views(analysis) if found.unit == unit), None)
     if view is None:
         return f"There is no unit {markup(unit)}."
-    verdict = status_markup(worst(result.status for result in view.results)) if view.results else ""
+    verdict = status_markup(view.verdict) if view.verdict else ""
     built = f"  [dim]{markup(view.role)}, built with {markup(view.systems)}[/]" if view.unit else ""
     lines = [f"[bold]{markup(unit_label(view))}[/] {verdict}{built}", ""]
     if not view.results:
@@ -409,6 +417,7 @@ __all__ = [
     "lost_entries",
     "markup",
     "next_steps",
+    "notes_page",
     "overview",
     "report_page",
     "run",

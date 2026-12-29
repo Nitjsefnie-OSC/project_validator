@@ -28,6 +28,7 @@ from tests.support import (
     github_job,
     github_steps,
     make_context,
+    product_result,
     run_check,
     temp_project,
 )
@@ -165,8 +166,9 @@ class PerlTests(unittest.TestCase):
         """An author test that uses Test::Perl::Critic, run by `prove -l xt`, runs perlcritic over the code
         (Perl-Critic/Perl-Critic; the profile doc says so)."""
         critic = {"xt/critic.t": "use Test::Perl::Critic;\nall_critic_ok();\n", "perlcriticrc": "severity = 3\n"}
+        # It checks lib/, not the tests: those are judged apart, and fail (#714).
         result = _run(static_analysis, "Perl modules", {**critic, **github_job(CI, "prove -l xt")})
-        self.assertEqual(result.status, Status.PASS, result)
+        self.assertEqual(product_result(result).status, Status.PASS, result)
 
     def test_test_warnings_in_a_test_class_counts(self) -> None:
         """`use Test::Warnings` in `t/lib/TestFor/*.pm`, loaded by the `t/*.t` files, fails every test on a
@@ -239,11 +241,17 @@ class ScalaTests(unittest.TestCase):
 
     def test_scalac_options_in_the_build_definitions_scala_code_count(self) -> None:
         """`scalacOptions ++= Seq("-Werror", "-Wunused:all", ...)` in `project/*.scala` are the build's warning
-        settings and make warnings fatal (scalameta/scalafmt)."""
-        for check in (compiler_warnings, warnings_as_errors):
-            with self.subTest(check=check.name):
-                result = _run(check, SBT, PROJECT_OPTIONS)
-                self.assertEqual(result.status, Status.PASS, result)
+        settings and make warnings fatal (scalameta/scalafmt). Without -unchecked the core is missing (#871); the
+        others are found."""
+        self.assertEqual(_run(warnings_as_errors, SBT, PROJECT_OPTIONS).status, Status.PASS)
+        result = _run(compiler_warnings, SBT, PROJECT_OPTIONS)
+        self.assertEqual(
+            (result.message, result.details[0]),
+            (
+                "the core of the scalac warning options is missing: -unchecked",
+                "found -deprecation, -feature, -Xlint or -Wunused",
+            ),
+        )
 
     def test_text_that_is_not_a_compiler_setting_is_not_credited(self) -> None:
         """`-Werror` inside a string literal (an sbt command text) is no setting, and `project/build.sbt` sets the
@@ -306,16 +314,16 @@ class ShellTests(unittest.TestCase):
         helpers = _run(tests_run, SHELL, {**URCHIN_TESTS, **github_job(CI, "shellcheck nvm.sh")})
         self.assertIn("no tests found", helpers.message)
 
-    def test_zsh_themes_are_shell_scripts_and_zunit_files_are_tests(self) -> None:
+    def test_zsh_themes_are_zsh_scripts_and_zunit_files_are_tests(self) -> None:
         """`*.zsh-theme` are zsh scripts and `*.zunit` are tests: tests-run fails because CI does not run them, not "no
-        tests found" (ohmyzsh)."""
+        tests found" (ohmyzsh). zsh is a language of its own (#881)."""
         for files in ({"themes/robbyrussell.zsh-theme": "PROMPT='%n'\n"}, ZUNIT_TEST):
             with self.subTest(files=files):
                 languages, unrecognised = _recognised(files)
-                self.assertEqual((languages, unrecognised), (frozenset({"Shell"}), frozenset()))
+                self.assertEqual((languages, unrecognised), (frozenset({"Zsh"}), frozenset()))
         result = _run(tests_run, SHELL, {**ZUNIT_TEST, **github_job(CI, "shellcheck src/shop.sh")})
         self.assertEqual(result.status, Status.FAIL)
-        self.assertNotIn("no tests found", result.message)
+        self.assertIn("Zsh: zunit tests (*.zunit): 1 file, but no CI configuration runs zunit", result.message)
 
     def test_bash_versions_are_no_toolchain_axis(self) -> None:
         """A matrix of bash versions each running the bats tests (`docker run bash:${{ matrix.bash-version }} bats
@@ -378,9 +386,9 @@ class SqlTests(unittest.TestCase):
                 result = run_check(static_analysis, {**PGXS_EXTENSION, **github_job(CI, f"make {target}")})
                 self.assertEqual(result.status, Status.FAIL, result)
         undefined = run_check(static_analysis, {**C_MAKEFILE, **github_job(CI, "make installcheck")})
-        self.assertEqual(undefined.status, Status.ERROR, undefined)
+        self.assertEqual(undefined.status, Status.UNKNOWN, undefined)
         not_pgxs = run_check(static_analysis, {**PGXS_EXTENSION, **github_job(CI, "make lint")})
-        self.assertEqual(not_pgxs.status, Status.ERROR, not_pgxs)
+        self.assertEqual(not_pgxs.status, Status.UNKNOWN, not_pgxs)
 
     def test_scan_build_with_status_bugs_is_a_static_analyzer_run(self) -> None:
         """`scan-build --status-bugs make` runs the Clang Static Analyzer over the build and fails the job on any
@@ -549,17 +557,18 @@ INHERITED_PROFILE = {"Cargo.toml": '[package]\nname = "shop"\n\n[profile.fast]\n
 
 class RustTests(unittest.TestCase):
     def test_cargo_options_before_the_clippy_subcommand_are_skipped(self) -> None:
-        """`cargo --config .cargo/ci.toml clippy ...` runs clippy: the analyzer runs and `cargo clippy` is among the
-        lint settings (nushell/nushell)."""
-        for check in (static_analysis, compiler_warnings):
-            with self.subTest(check=check.name):
-                result = _run(check, RUST, github_job(CI, CONFIG_CLIPPY))
-                self.assertEqual(result.status, Status.PASS, result)
+        """`cargo --config .cargo/ci.toml clippy ...` runs clippy, the analyzer, and compiles with rustc's default
+        warnings, the core of `compiler-warnings` (nushell/nushell, #869)."""
+        self.assertEqual(_run(static_analysis, RUST, github_job(CI, CONFIG_CLIPPY)).status, Status.PASS)
+        result = _run(compiler_warnings, RUST, github_job(CI, CONFIG_CLIPPY))
+        self.assertEqual((result.status, result.details[0]), (Status.WARN, "found rustc's default warnings"))
 
-    def test_pedantic_denied_without_a_space_after_d_counts(self) -> None:
-        """`cargo clippy -- -Dwarnings -Dclippy::pedantic` enables every lint setting (serde-rs/serde)."""
-        result = _run(compiler_warnings, RUST, github_job(CI, "cargo clippy -- -Dwarnings -Dclippy::pedantic"))
-        self.assertEqual(result.status, Status.PASS, result)
+    def test_warnings_denied_without_a_space_after_d_count(self) -> None:
+        """`cargo clippy -- -Dwarnings -Dclippy::pedantic` denies warnings (serde-rs/serde); clippy's pedantic lints
+        are clippy's, not `compiler-warnings`' rest (#869)."""
+        line = github_job(CI, "cargo clippy -- -Dwarnings -Dclippy::pedantic")
+        self.assertEqual(_run(warnings_as_errors, RUST, line).status, Status.PASS)
+        self.assertEqual(_run(compiler_warnings, RUST, line).status, Status.WARN)
 
     def test_a_workspace_that_only_warns_on_unsafe_code_does_not_forbid_it(self) -> None:
         """With `[workspace.lints.rust] unsafe_code = "warn"` and `unsafe {` in one crate, one other crate's

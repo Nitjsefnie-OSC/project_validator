@@ -75,7 +75,7 @@
           "push"
         ],
         "forks": true,
-        "jobs": 7,
+        "jobs": 5,
         "oses": [
           "linux",
           "macos",
@@ -84,39 +84,20 @@
       },
       "group": "CI",
       "subject": "the CI",
-      "text": "runs on pull_request, push; pull requests from forks run it; 7 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
+      "text": "runs on pull_request, push; pull requests from forks run it; 5 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
     },
     {
       "data": {
-        "how": "typos (or codespell)"
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": [
+          "Codecov"
+        ]
       },
-      "group": "You could also use",
-      "subject": "spelling in code and comments",
-      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
-    },
-    {
-      "data": {
-        "how": "reuse lint"
-      },
-      "group": "You could also use",
-      "subject": "licence and copyright headers",
-      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
-    },
-    {
-      "data": {
-        "how": "editorconfig-checker"
-      },
-      "group": "You could also use",
-      "subject": ".editorconfig enforcement",
-      "text": "editorconfig-checker: keeps every file to the whitespace and line-ending settings the .editorconfig declares"
-    },
-    {
-      "data": {
-        "how": "gitlint (or commitlint)"
-      },
-      "group": "You could also use",
-      "subject": "commit message lint",
-      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions; quality: Codecov"
     }
   ],
   "answers": {
@@ -278,7 +259,9 @@
           {
             "answer": "impossible",
             "committed": [],
+            "inside": 0,
             "language": "PowerShell",
+            "tracked": 0,
             "unit": "."
           }
         ]
@@ -290,7 +273,9 @@
           {
             "answer": "impossible",
             "committed": [],
+            "inside": 0,
             "language": "Shell",
+            "tracked": 0,
             "unit": "."
           }
         ]
@@ -324,54 +309,48 @@
       {
         "auxiliary": {},
         "language": "PowerShell",
-        "units": [
-          {
-            "answer": "yes",
-            "compilers": [
-              {
-                "compiler": null,
-                "found": {
-                  "PSScriptAnalyzer": [
-                    "CI (.github/workflows/ci.yml)"
-                  ]
-                },
-                "missing": []
-              }
-            ],
-            "language": "PowerShell",
-            "practice": "compiler-warnings",
-            "unit": ".",
-            "unknowns": []
-          }
-        ]
+        "units": []
       },
       {
         "auxiliary": {},
         "language": "Shell",
-        "units": [
-          {
-            "answer": "yes",
-            "compilers": [
-              {
-                "compiler": null,
-                "found": {
-                  "shellcheck": [
-                    "CI (.github/workflows/ci.yml)"
-                  ]
-                },
-                "missing": []
-              }
-            ],
-            "language": "Shell",
-            "practice": "compiler-warnings",
-            "unit": ".",
-            "unknowns": []
-          }
-        ]
+        "units": []
       }
     ],
     "copy-paste-detection": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "PowerShell",
+            "level": "detected",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -405,6 +384,38 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Shell",
+            "level": "detected",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -440,6 +451,69 @@
     ],
     "coverage": [
       {
+        "apart": [
+          {
+            "branch": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "language": "PowerShell",
+            "line": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "named": [
+              "only in test code"
+            ],
+            "path": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "region": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "statement": {
+              "answer": "yes",
+              "gated": [
+                "Pester"
+              ],
+              "gates": {},
+              "known": [
+                "Invoke-Pester -CodeCoverage <scripts> (or -CI, or CodeCoverage.Enabled = $true in its configuration)"
+              ],
+              "reported": [
+                "Pester"
+              ],
+              "rung": "gated",
+              "tools": [
+                "Pester"
+              ]
+            },
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -504,6 +578,69 @@
         ]
       },
       {
+        "apart": [
+          {
+            "branch": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "language": "Shell",
+            "line": {
+              "answer": "yes",
+              "gated": [
+                "kcov"
+              ],
+              "gates": {},
+              "known": [
+                "kcov <report directory> bats tests (or shellspec --kcov)"
+              ],
+              "reported": [
+                "kcov"
+              ],
+              "rung": "gated",
+              "tools": [
+                "kcov"
+              ]
+            },
+            "named": [
+              "only in test code"
+            ],
+            "path": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "region": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "statement": {
+              "answer": "impossible",
+              "gated": [],
+              "gates": {},
+              "known": [],
+              "reported": [],
+              "rung": null,
+              "tools": []
+            },
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -570,6 +707,23 @@
     ],
     "dependency-audit": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "PowerShell",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -588,6 +742,23 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Shell",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -698,6 +869,23 @@
     ],
     "formatting": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "PowerShell",
+            "level": "check",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -716,6 +904,43 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "shfmt": [
+                ".editorconfig"
+              ]
+            },
+            "known": {
+              "shfmt": {
+                "can": {
+                  "apply": "shfmt -w .",
+                  "check": "shfmt -d ."
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Shell",
+            "level": "check",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "shfmt": {
+                "levels": [
+                  "check"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -756,6 +981,23 @@
     ],
     "function-limits": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "PowerShell",
+            "level": "limits",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -774,6 +1016,23 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Shell",
+            "level": "limits",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -900,6 +1159,23 @@
     ],
     "link-check": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "PowerShell",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -918,6 +1194,23 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Shell",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -938,6 +1231,23 @@
     ],
     "migration-safety": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "PowerShell",
+            "level": "linted",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -956,6 +1266,23 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Shell",
+            "level": "linted",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -976,6 +1303,23 @@
     ],
     "mutation-testing": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "PowerShell",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -994,6 +1338,23 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Shell",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -1050,6 +1411,23 @@
     ],
     "schema-compatibility": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "PowerShell",
+            "level": "breaking",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -1068,6 +1446,23 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Shell",
+            "level": "breaking",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -1089,6 +1484,23 @@
     "schema-declared": [],
     "schema-examples": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "PowerShell",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -1107,6 +1519,23 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Shell",
+            "level": "checked",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -1127,6 +1556,23 @@
     ],
     "schema-validation": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "PowerShell",
+            "level": "validates",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -1145,6 +1591,23 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Shell",
+            "level": "validates",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -1197,6 +1660,23 @@
     ],
     "security-scanning": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "PowerShell",
+            "level": "scans",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -1215,6 +1695,23 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Shell",
+            "level": "scans",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -1235,6 +1732,42 @@
     ],
     "static-analysis": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "PSScriptAnalyzer": [
+                "PSScriptAnalyzerSettings.psd1"
+              ]
+            },
+            "known": {
+              "PSScriptAnalyzer": {
+                "can": {
+                  "checks": "Invoke-ScriptAnalyzer -Path . -Recurse -EnableExit"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "PowerShell",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "PSScriptAnalyzer": {
+                "levels": [
+                  "checks"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -1272,6 +1805,42 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "shellcheck": [
+                ".shellcheckrc"
+              ]
+            },
+            "known": {
+              "shellcheck": {
+                "can": {
+                  "checks": "shellcheck <scripts> (or ludeeus/action-shellcheck)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Shell",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "shellcheck": {
+                "levels": [
+                  "checks"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -1311,6 +1880,42 @@
     ],
     "tests": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "Pester": [
+                "tests/Shop.Tests.ps1"
+              ]
+            },
+            "known": {
+              "Pester": {
+                "can": {
+                  "runs": "Invoke-Pester -Path tests"
+                },
+                "needs_definition": true,
+                "required": false
+              }
+            },
+            "language": "PowerShell",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "Pester": {
+                "levels": [
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -1348,6 +1953,63 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {
+              "bats": [
+                "tests/shop.bats"
+              ]
+            },
+            "known": {
+              "bats": {
+                "can": {
+                  "runs": "bats tests"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "shellspec": {
+                "can": {
+                  "runs": "shellspec"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "shunit2": {
+                "can": {
+                  "runs": "./tests/shop_test.sh (a script that sources shunit2)"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "urchin": {
+                "can": {
+                  "runs": "urchin test"
+                },
+                "needs_definition": true,
+                "required": false
+              }
+            },
+            "language": "Shell",
+            "level": "runs",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {
+              "bats": {
+                "levels": [
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -1387,13 +2049,6 @@
                 },
                 "needs_definition": true,
                 "required": false
-              },
-              "zunit": {
-                "can": {
-                  "runs": "zunit"
-                },
-                "needs_definition": true,
-                "required": false
               }
             },
             "language": "Shell",
@@ -1427,6 +2082,23 @@
     ],
     "type-checking": [
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "PowerShell",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -1445,6 +2117,23 @@
         ]
       },
       {
+        "apart": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Shell",
+            "level": "checks",
+            "named": [
+              "only in test code"
+            ],
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -1491,6 +2180,29 @@
     ],
     "warnings-as-errors": [
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "Invoke-ScriptAnalyzer -EnableExit": [
+                    "CI (.github/workflows/ci.yml)"
+                  ]
+                },
+                "missing": []
+              }
+            ],
+            "language": "PowerShell",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "warnings-as-errors",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "PowerShell",
         "units": [
@@ -1515,6 +2227,29 @@
         ]
       },
       {
+        "apart": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "shellcheck, which fails on any finding": [
+                    "CI (.github/workflows/ci.yml)"
+                  ]
+                },
+                "missing": []
+              }
+            ],
+            "language": "Shell",
+            "named": [
+              "only in test code"
+            ],
+            "practice": "warnings-as-errors",
+            "unit": ".",
+            "unknowns": []
+          }
+        ],
         "auxiliary": {},
         "language": "Shell",
         "units": [
@@ -1565,9 +2300,7 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -1586,6 +2319,224 @@
       }
     ]
   },
+  "notes": [
+    {
+      "check": "ci-build-types",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "committed-artifacts",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "compile-commands",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "compiler-extensions",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "dependency-audit",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "dependency-management",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "file-soundness",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "the project holds no binary or asset files (images, PDFs, fonts, media, archives)",
+      "unit": null
+    },
+    {
+      "check": "function-limits",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "fuzz-testing",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "hardening",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "link-check",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "migration-safety",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "mutation-testing",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "out-of-source-build",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "platform-matrix",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "sanitizers",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "schema-compatibility",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "schema-declared",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "schema-examples",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "security-scanning",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "top-level-guard",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "type-checking",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "vcs-ignore",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "not applicable to PowerShell and Shell",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (spelling in code and comments): typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (licence and copyright headers): reuse lint: every file says its licence and copyright, so reusing a file keeps its terms",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (.editorconfig enforcement): editorconfig-checker: keeps every file to the whitespace and line-ending settings the .editorconfig declares",
+      "unit": null
+    },
+    {
+      "check": "",
+      "ecosystem": "",
+      "file": null,
+      "line": null,
+      "text": "You could also use (commit message lint): gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on",
+      "unit": null
+    }
+  ],
   "results": {
     "action-pinning": {
       "details": [],
@@ -1594,7 +2545,7 @@
     },
     "ci-build-types": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "ci-current": {
@@ -1618,22 +2569,22 @@
     },
     "code-formatting": {
       "details": [],
-      "message": ".editorconfig is defined and CI runs shfmt",
+      "message": "Shell: .editorconfig is defined and CI runs shfmt",
       "status": "PASS"
     },
     "committed-artifacts": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "compile-commands": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "compiler-extensions": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "compiler-warnings": {
@@ -1643,7 +2594,7 @@
     },
     "copy-paste-detection": {
       "details": [],
-      "message": "CI runs copy-paste detection with jscpd",
+      "message": "PowerShell and Shell: CI runs copy-paste detection with jscpd",
       "status": "PASS"
     },
     "coverage": {
@@ -1653,17 +2604,17 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "Data: 5 YAML files parse, and CI checks them with check-jsonschema; File formats: 1 INI file parses",
+      "message": "Data: 5 YAML files parse, and CI reads them with GitHub Actions, check-jsonschema; File formats: 1 INI file parses",
       "status": "PASS"
     },
     "dependency-audit": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "dependency-management": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "dependency-updates": {
@@ -1680,17 +2631,17 @@
     },
     "function-limits": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "fuzz-testing": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "hardening": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "large-files": {
@@ -1707,27 +2658,27 @@
     },
     "link-check": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "migration-safety": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "mutation-testing": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "out-of-source-build": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "platform-matrix": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "repository-hygiene": {
@@ -1737,22 +2688,22 @@
     },
     "sanitizers": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "schema-compatibility": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "schema-declared": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "schema-examples": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "schema-validation": {
@@ -1772,17 +2723,12 @@
     },
     "security-scanning": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "static-analysis": {
       "details": [],
-      "message": "PowerShell: PSScriptAnalyzer (PSScriptAnalyzerSettings.psd1) runs; Shell: shellcheck (.shellcheckrc) runs",
-      "status": "PASS"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
+      "message": "PowerShell and PowerShell (tests only): PSScriptAnalyzer (PSScriptAnalyzerSettings.psd1) runs; Shell and Shell (tests only): shellcheck (.shellcheckrc) runs",
       "status": "PASS"
     },
     "tests-run": {
@@ -1792,22 +2738,22 @@
     },
     "top-level-guard": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "type-checking": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "vcs-ignore": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "not applicable to PowerShell and Shell",
       "status": "SKIP"
     },
     "warnings-as-errors": {
       "details": [],
-      "message": "PowerShell: warnings are treated as errors with Invoke-ScriptAnalyzer -EnableExit; Shell: warnings are treated as errors with shellcheck, which fails on any finding",
+      "message": "PowerShell and PowerShell (tests only): warnings are treated as errors with Invoke-ScriptAnalyzer -EnableExit; Shell and Shell (tests only): warnings are treated as errors with shellcheck, which fails on any finding",
       "status": "PASS"
     }
   }
